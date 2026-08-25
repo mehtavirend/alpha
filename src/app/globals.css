@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+/*
+ * Alpha visual system.
+ *
+ * Paper-white ground, near-black type, one restrained accent used only for
+ * state (progress, correct, current). Structure comes from hairlines and
+ * whitespace rather than cards and shadows. Numbers and labels are mono so
+ * that data reads as data.
+ */
+:root {
+  --paper: #fbfaf8;
+  --paper-2: #f4f2ee;
+  --surface: #ffffff;
+
+  --ink: #14161a;
+  --ink-2: #565c66;
+  --ink-3: #8b919c;
+  --ink-4: #b4b8bf;
+
+  --rule: #e7e4dd;
+  --rule-strong: #d6d2c9;
+
+  --accent: #0f5c3f;
+  --accent-soft: #e9f0ec;
+  --accent-line: #b9d2c6;
+
+  --danger: #a52a20;
+  --danger-soft: #faedeb;
+  --danger-line: #e7bfb9;
+
+  --radius-sm: 4px;
+  --radius: 8px;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Eyebrow / meta label: mono, tracked out, small. */
+.eyebrow {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Display type wants tighter tracking than the browser default. */
+.display {
+  letter-spacing: -0.028em;
+  line-height: 1.04;
+}
+
+.tight {
+  letter-spacing: -0.018em;
+}
+
+/* Spinners fight the typography in answer fields. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--rule-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-4);
+  background-clip: content-box;
+}
+
+@keyframes alpha-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes alpha-draw {
+  from { stroke-dashoffset: 32; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes alpha-sweep {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes alpha-nudge {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(3px); }
+}
+
+.animate-rise { animation: alpha-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-nudge { animation: alpha-nudge 300ms ease-out both; }
+.animate-draw path { stroke-dasharray: 32; animation: alpha-draw 420ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+.animate-sweep { transform-origin: left; animation: alpha-sweep 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-nudge,
+  .animate-sweep,
+  .animate-draw path {
+    animation: none;
+  }
+}
