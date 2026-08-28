@@ -73,8 +73,8 @@ export default async function HomePage() {
 
       {/* ------------------------------------------- what it actually does */}
       <Section id="weakness">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-stretch lg:gap-16">
-          <Reveal className="flex h-full flex-col justify-center">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center lg:gap-16">
+          <Reveal>
             <h2 className="serif mt-4 text-[28px] leading-[1.2] md:text-[36px]">
               Preparation fails on blind
               <br className="hidden sm:block" /> spots, not on effort.
@@ -93,9 +93,9 @@ export default async function HomePage() {
             </p>
           </Reveal>
 
-          <Reveal delay={260} className="h-full">
-            <div className="flex h-full flex-col gap-4">
-              <figure className="sheet flex-1 overflow-hidden border-t-[3px] border-t-[var(--navy)]">
+          <Reveal delay={260}>
+            <div className="flex flex-col gap-4">
+              <figure className="sheet overflow-hidden border-t-[3px] border-t-[var(--navy)]">
                 <figcaption className="border-b border-[var(--rule)] px-6 py-3.5">
                   <Label>Where you stand right now</Label>
                 </figcaption>

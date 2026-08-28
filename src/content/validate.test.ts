@@ -71,8 +71,12 @@ test("rejects a choice answer that is not one of its options", () => {
 
 test("rejects a multi-select answer that is not one of its options", () => {
   const curriculum = makeValidCurriculum();
+  const source = curriculum.modules[0].levels[0].questions[0] as Extract<
+    Question,
+    { kind: "choice" }
+  >;
   const question: Extract<Question, { kind: "multi" }> = {
-    ...curriculum.modules[0].levels[0].questions[0],
+    ...source,
     kind: "multi",
     answerIds: ["missing-option"],
   };

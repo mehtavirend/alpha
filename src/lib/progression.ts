@@ -25,8 +25,7 @@ export function levelStatus(
   if (!isUnlocked(level, levels)) return "locked";
   if (!progress || progress.completions === 0) return "available";
   if (progress.stars >= 3) return "perfect";
-  if (progress.bestAccuracy >= 0.6) return "complete";
-  return "started";
+  return "complete";
 }
 
 export function isCleared(status: LevelStatus): boolean {
@@ -64,7 +63,7 @@ export function moduleStats(
   };
 }
 
-/** The first level in a module the student has not yet cleared. */
+/** The first level in a module the student has not yet completed. */
 export function nextLevelInModule(
   module: Module,
   levels: Record<string, LevelProgress>,

@@ -1,21 +1,39 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Newsreader, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
+import { Providers } from "@/components/auth/Providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+/**
+ * Three type roles, and a rule that governs them: the serif asks, the sans
+ * answers, the mono counts. Display is reserved for prompts and statements;
+ * every control is set in the sans; every figure is tabular mono.
+ */
+const display = Newsreader({
+  variable: "--font-display",
   subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  style: ["normal", "italic"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const sans = IBM_Plex_Sans({
+  variable: "--font-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+});
+
+const mono = IBM_Plex_Mono({
+  variable: "--font-mono",
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Alpha — Finance interview prep",
+  title: "Alpha · Finance technicals",
   description:
-    "Structured, adaptive practice for investment banking technicals. Accounting, Valuation, DCF, M&A and LBO, one level at a time.",
+    "Structured practice for investment banking technicals. Accounting, Valuation, DCF, M&A and LBO, levels, questions, and a model that keeps score of what you actually know.",
 };
 
 export default function RootLayout({
@@ -25,8 +43,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        {children}
+      <body
+        className={`${display.variable} ${sans.variable} ${mono.variable} antialiased`}
+      >
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

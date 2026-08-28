@@ -4,13 +4,15 @@ import { valuation } from "./modules/valuation";
 import { dcf } from "./modules/dcf";
 import { ma } from "./modules/ma";
 import { lbo } from "./modules/lbo";
+import { restructuring } from "./modules/restructuring";
 
 /**
  * Module order defines the recommended path through the curriculum. Accounting
- * first because every later module leans on it; LBO last because it composes
- * everything before it.
+ * first because every later module leans on it, then valuation and its
+ * derivatives, then the transaction modules. Restructuring sits last because it
+ * reads a capital structure that has already stopped working.
  */
-export const MODULES: Module[] = [accounting, valuation, dcf, ma, lbo];
+export const MODULES: Module[] = [accounting, valuation, dcf, ma, lbo, restructuring];
 
 export const curriculum: Curriculum = { modules: MODULES };
 

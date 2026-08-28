@@ -1,49 +1,80 @@
 @import "tailwindcss";
 
 /*
- * Alpha visual system.
+ * Alpha · "Pitchbook".
  *
- * Paper-white ground, near-black type, one restrained accent used only for
- * state (progress, correct, current). Structure comes from hairlines and
- * whitespace rather than cards and shadows. Numbers and labels are mono so
- * that data reads as data.
+ * Content lives on white sheets floating on a warm desk. Color is never
+ * decorative: it carries the model-formatting convention every candidate gets
+ * graded on, blue is what YOU supply, green is linked/correct, red is a flag,
+ * brass is what you have earned. Everything else is paper and ink.
  */
 :root {
-  --paper: #fbfaf8;
-  --paper-2: #f4f2ee;
-  --surface: #ffffff;
+  /* Ground */
+  --desk: #efede8;
+  --desk-2: #e7e4dd;
+  --sheet: #ffffff;
+  --sheet-2: #f8f6f2;
 
-  --ink: #14161a;
-  --ink-2: #565c66;
-  --ink-3: #8b919c;
-  --ink-4: #b4b8bf;
+  --rule: #dfdad1;
+  --rule-2: #c9c3b8;
 
-  --rule: #e7e4dd;
-  --rule-strong: #d6d2c9;
+  /* Ink, every value below clears 4.5:1 on both desk and sheet. */
+  --ink: #101720;
+  --ink-2: #4a5666;
+  --ink-3: #5f6976;
 
-  --accent: #0f5c3f;
-  --accent-soft: #e9f0ec;
-  --accent-line: #b9d2c6;
+  /* Semantics */
+  --navy: #14315c;
+  --navy-soft: #eaeef5;
 
-  --danger: #a52a20;
-  --danger-soft: #faedeb;
-  --danger-line: #e7bfb9;
+  --input: #1f5fd0;
+  --input-soft: #eaf1fe;
+  --input-line: #b9d0f7;
 
-  --radius-sm: 4px;
-  --radius: 8px;
+  --linked: #0e7a52;
+  --linked-soft: #e7f3ee;
+  --linked-line: #a9d5c3;
+
+  --flag: #b3261e;
+  --flag-soft: #fbeeec;
+  --flag-line: #eec4bf;
+
+  --brass: #7e560c;
+  --brass-soft: #f7f1e2;
+  --brass-line: #e3d3ae;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+
+  --shadow-sheet: 0 1px 2px rgba(16, 23, 32, 0.04),
+    0 10px 28px -16px rgba(16, 23, 32, 0.14);
+  --shadow-raise: 0 1px 2px rgba(16, 23, 32, 0.05),
+    0 16px 40px -18px rgba(16, 23, 32, 0.22);
 }
 
 @theme inline {
-  --color-paper: var(--paper);
-  --color-paper-2: var(--paper-2);
-  --color-surface: var(--surface);
+  --color-desk: var(--desk);
+  --color-desk-2: var(--desk-2);
+  --color-sheet: var(--sheet);
+  --color-sheet-2: var(--sheet-2);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
-  --color-rule: var(--rule);
-  --color-accent: var(--accent);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-navy: var(--navy);
+  --color-input: var(--input);
+  --color-linked: var(--linked);
+  --color-flag: var(--flag);
+  --color-brass: var(--brass);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 html,
@@ -52,47 +83,67 @@ body {
 }
 
 body {
-  background: var(--paper);
+  background: var(--desk);
   color: var(--ink);
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: var(--accent);
+  background: var(--navy);
   color: #fff;
 }
 
-/* Eyebrow / meta label: mono, tracked out, small. */
-.eyebrow {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 11px;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+@layer components {
+  /* The serif asks. Prompts, level titles, statements. */
+  .serif {
+    font-family: var(--font-display), ui-serif, Georgia, serif;
+    font-weight: 400;
+    letter-spacing: -0.012em;
+  }
+
+  /* The mono counts. Always tabular so columns of figures never jitter. */
+  .mono {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * Section label. Sentence case in the UI sans, one weight up from body and a
+   * step down in size: it reads as an eyebrow without shouting in capitals or
+   * leaning on italics.
+   */
+  .label {
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 13px;
+    letter-spacing: 0.008em;
+    color: var(--ink-3);
+  }
+
+  /* Inline meta: figures, counts, statuses. Mono, sentence case, never caps. */
+  .meta {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    letter-spacing: 0.01em;
+    color: var(--ink-3);
+  }
+
+  .sheet {
+    background: var(--sheet);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sheet);
+  }
 }
 
-.mono {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
-}
-
-.tnum {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Display type wants tighter tracking than the browser default. */
-.display {
-  letter-spacing: -0.028em;
-  line-height: 1.04;
-}
-
-.tight {
-  letter-spacing: -0.018em;
-}
-
-/* Spinners fight the typography in answer fields. */
+/* Number fields in answer rows: no spinners fighting the type. */
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
   -webkit-appearance: none;
@@ -111,47 +162,132 @@ input[type="number"] {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--rule-strong);
+  background: var(--rule-2);
   border-radius: 999px;
   border: 3px solid transparent;
   background-clip: content-box;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-4);
-  background-clip: content-box;
-}
 
 @keyframes alpha-rise {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes alpha-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes alpha-draw {
-  from { stroke-dashoffset: 32; }
-  to { stroke-dashoffset: 0; }
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
-@keyframes alpha-sweep {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+@keyframes alpha-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-@keyframes alpha-nudge {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-4px); }
-  75% { transform: translateX(3px); }
+@keyframes alpha-caret {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 
-.animate-rise { animation: alpha-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.animate-nudge { animation: alpha-nudge 300ms ease-out both; }
-.animate-draw path { stroke-dasharray: 32; animation: alpha-draw 420ms cubic-bezier(0.65, 0, 0.35, 1) both; }
-.animate-sweep { transform-origin: left; animation: alpha-sweep 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes alpha-band {
+  from {
+    transform: scaleX(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.animate-rise {
+  animation: alpha-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-sheet-up {
+  animation: alpha-sheet-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-draw path {
+  stroke-dasharray: 32;
+  animation: alpha-draw 380ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.animate-band {
+  transform-origin: left;
+  animation: alpha-band 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/*
+ * Scroll reveal. The element is hidden by the class alone, so anything that
+ * never receives `data-shown` (JS disabled, observer unsupported) must not be
+ * left invisible, hence the `no-js`-style fallback further down.
+ */
+.reveal {
+  opacity: 0;
+}
+.reveal[data-shown="true"] {
+  animation: alpha-reveal 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.caret {
+  display: inline-block;
+  width: 3px;
+  height: 0.78em;
+  margin-left: 0.06em;
+  vertical-align: baseline;
+  background: var(--navy);
+  animation: alpha-caret 1.05s steps(1, end) infinite;
+}
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .animate-rise,
-  .animate-nudge,
-  .animate-sweep,
-  .animate-draw path {
+  .animate-sheet-up,
+  .animate-band,
+  .animate-draw path,
+  .reveal[data-shown="true"],
+  .caret {
     animation: none;
+  }
+
+  /* Nothing may stay hidden just because its entrance was suppressed. */
+  .reveal {
+    opacity: 1;
   }
 }

@@ -4,140 +4,175 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import type { Question } from "@/content/types";
-import { getConcept } from "@/content";
+import { getConcept, MODULES } from "@/content";
 import { recommendNext } from "@/lib/adaptive";
+import { unlockedModuleIds } from "@/lib/plan";
+import { usePlan } from "@/components/auth/Providers";
 import { effectiveStrength, type ConceptMastery } from "@/lib/mastery";
-import { useProgress } from "@/store/progress";
+import { conceptResultsForSession } from "@/lib/sessionResults";
+import { useProgress, BONUS_PER_XP } from "@/store/progress";
 import {
   ArrowRight,
   Button,
-  Eyebrow,
-  ScoreMarks,
+  Grade,
+  Label,
+  Meter,
+  bonus,
   cx,
+  formatClock,
 } from "@/components/ui/primitives";
 
 export function SessionResults({
   title,
+  crumbs,
   questions,
   accuracy,
   xpEarned,
-  bestCombo,
   stars,
+  elapsed,
+  outcomes,
+  unresolvedReviewCount,
   mode,
 }: {
   title: string;
+  crumbs: string[];
   questions: Question[];
   accuracy: number;
   xpEarned: number;
-  bestCombo: number;
   stars: number;
-  /** Mastery snapshot taken when the session started, for the movement list. */
+  elapsed: number;
+  outcomes: Record<string, boolean>;
+  unresolvedReviewCount: number;
+  /** Session kind plus the start snapshot retained by the session contract. */
   mode:
     | { kind: "level"; before: Record<string, ConceptMastery> }
-    | { kind: "practice"; before: Record<string, ConceptMastery> };
+    | { kind: "review"; before: Record<string, ConceptMastery> };
 }) {
   const router = useRouter();
+  const plan = usePlan();
   const mastery = useProgress((s) => s.mastery);
   const levels = useProgress((s) => s.levels);
-  const next = recommendNext({ mastery, levels });
+  const allowedModules = unlockedModuleIds(plan, MODULES.map((module) => module.id));
+  const next = recommendNext({ mastery, levels, allowedModules });
+  const missed = Object.values(outcomes).filter((correct) => !correct).length;
 
-  const touched = [...new Set(questions.flatMap((q) => q.concepts))];
+  const rows = conceptResultsForSession(questions, outcomes)
+    .map((result) => {
+      const concept = getConcept(result.conceptId);
+      const after = mastery[result.conceptId];
+      if (!concept || !after) return null;
+      return {
+        id: result.conceptId,
+        label: concept.name,
+        value: effectiveStrength(after),
+        attempted: result.attempted,
+        correct: result.correct,
+      };
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null)
+    .sort((a, b) => a.value - b.value);
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-10 pb-28 pt-24">
+    <div className="mx-auto w-full max-w-[860px] px-5 pb-28 pt-16 md:px-10 md:pt-20">
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       >
-        <Eyebrow>{mode.kind === "level" ? "Level complete" : "Practice complete"}</Eyebrow>
-        <h1 className="display mt-6 text-[46px] font-semibold">{headline(accuracy)}</h1>
-        <p className="mt-4 text-[15.5px] text-[var(--ink-2)]">{title}</p>
+        <Label>{crumbs.join(" · ")}</Label>
+        <h1 className="serif mt-4 text-[38px] leading-[1.15] md:text-[48px]">
+          {headline(accuracy)}
+        </h1>
+        <p className="mt-3 text-[15px] text-[var(--ink-2)]">{title}</p>
 
         {mode.kind === "level" ? (
-          <div className="mt-7 flex items-center gap-3">
-            <ScoreMarks count={stars} size={8} gap={5} />
-            <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-3)]">
+          <div className="mt-6 flex items-center gap-3">
+            <Grade count={stars} size={8} gap={5} />
+            <span className="mono text-[11px] text-[var(--ink-3)]">
               {stars} of 3
             </span>
           </div>
         ) : null}
 
-        <div className="mt-12 grid grid-cols-3 border-y border-[var(--rule)]">
-          <Stat label="First-try accuracy" value={`${Math.round(accuracy * 100)}%`} />
-          <Stat label="XP earned" value={`+${xpEarned}`} bordered />
-          <Stat label="Longest streak" value={`${bestCombo}`} bordered />
+        <div className="sheet mt-10 grid grid-cols-2 [&>div]:border-[var(--rule)] [&>div:nth-child(n+3)]:border-t [&>div:nth-child(2n)]:border-l md:grid-cols-4 md:[&>div:nth-child(n+2)]:border-l md:[&>div:nth-child(n+3)]:border-t-0">
+          <Stat label="First-try" value={`${Math.round(accuracy * 100)}%`} />
+          <Stat label="Added to review" value={`${missed}`} flag={missed > 0} />
+          <Stat label="Banked" value={bonus(xpEarned * BONUS_PER_XP)} accent />
+          <Stat label="Time" value={formatClock(elapsed)} />
         </div>
 
-        {touched.length > 0 ? (
+        {rows.length > 0 ? (
           <section className="mt-14">
-            <Eyebrow>What this changed</Eyebrow>
-            <ul className="mt-5">
-              {touched.map((id, i) => {
-                const concept = getConcept(id);
-                const after = mastery[id];
-                const before = mode.before[id];
-                if (!concept || !after) return null;
-                const now = effectiveStrength(after);
-                const then = before ? effectiveStrength(before) : 0;
-                const delta = now - then;
-                return (
-                  <li
-                    key={id}
-                    className="flex items-center gap-6 border-b border-[var(--rule)] py-3.5 first:border-t"
-                  >
-                    <span className="w-[210px] shrink-0 truncate text-[14px]">
-                      {concept.name}
-                    </span>
-                    <span className="h-[2px] flex-1 bg-[var(--rule)]">
-                      <motion.span
-                        className="block h-full bg-[var(--accent)]"
-                        initial={{ width: `${then * 100}%` }}
-                        animate={{ width: `${now * 100}%` }}
-                        transition={{ delay: 0.35 + i * 0.06, duration: 0.7, ease: "easeOut" }}
-                      />
-                    </span>
-                    <span
-                      className={cx(
-                        "mono w-[74px] shrink-0 text-right text-[12px]",
-                        delta > 0.001
-                          ? "text-[var(--accent)]"
-                          : delta < -0.001
-                            ? "text-[var(--danger)]"
-                            : "text-[var(--ink-4)]",
-                      )}
+            <Label>Concept performance from this level</Label>
+            <p className="mt-2 max-w-[680px] text-[13.5px] leading-[1.65] text-[var(--ink-2)]">
+              This separates what happened in this level from Alpha&apos;s longer-term
+              mastery estimate. Concepts with lower estimates are prioritised in your
+              weakness review.
+            </p>
+
+            <div className="sheet mt-5 overflow-hidden">
+              <div className="meta hidden grid-cols-[minmax(0,1fr)_150px_minmax(180px,0.9fr)] gap-6 border-b border-[var(--rule)] bg-[var(--sheet-2)] px-5 py-3 sm:grid">
+                <span>Concept</span>
+                <span>This level</span>
+                <span>Current mastery estimate</span>
+              </div>
+              <ul>
+                {rows.map((row) => {
+                  const tone =
+                    row.value < 0.45
+                      ? "var(--flag)"
+                      : row.value < 0.65
+                        ? "var(--brass)"
+                        : "var(--linked)";
+                  return (
+                    <li
+                      key={row.id}
+                      className="grid gap-3 border-b border-[var(--rule)] px-5 py-4 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_150px_minmax(180px,0.9fr)] sm:items-center sm:gap-6"
                     >
-                      {delta > 0.001 ? "+" : ""}
-                      {Math.round(delta * 100)} pts
-                    </span>
-                    <span className="mono w-[38px] shrink-0 text-right text-[12px]">
-                      {Math.round(now * 100)}%
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+                      <span className="text-[14.5px] font-medium">{row.label}</span>
+                      <span className="mono text-[11.5px] text-[var(--ink-2)]">
+                        {row.correct} of {row.attempted} correct
+                      </span>
+                      <span className="flex items-center gap-3">
+                        <Meter value={row.value} color={tone} height={5} />
+                        <span className="mono w-[38px] shrink-0 text-right text-[12px]">
+                          {Math.round(row.value * 100)}%
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </section>
         ) : null}
 
-        <div className="mt-14 flex items-center gap-4">
+        <div className="mt-14 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
           {next ? (
-            <Button size="lg" className="pr-5" onClick={() => router.push(`/session/${next.level.id}`)}>
+            <Button
+              size="lg"
+              onClick={() => router.push(`/session/${next.level.id}`)}
+            >
               Next: {next.level.title}
               <ArrowRight />
             </Button>
           ) : null}
-          <Link href="/">
-            <Button variant="outline" size="lg">
+          {unresolvedReviewCount > 0 && (mode.kind === "review" || missed > 0) ? (
+            <Link href="/practice">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto">
+                Review weaknesses · {unresolvedReviewCount}
+              </Button>
+            </Link>
+          ) : null}
+          <Link href="/learn">
+            <Button variant="outline" size="lg" className="w-full sm:w-auto">
               Back to path
             </Button>
           </Link>
         </div>
 
         {next ? (
-          <p className="mono mt-5 text-[11.5px] text-[var(--ink-4)]">
-            Level {String(next.level.index).padStart(2, "0")} · {next.reason}
-          </p>
+          <p className="mono mt-5 text-[11.5px] text-[var(--ink-3)]">{next.reason}</p>
         ) : null}
       </motion.div>
     </div>
@@ -145,27 +180,33 @@ export function SessionResults({
 }
 
 function headline(accuracy: number): string {
-  if (accuracy >= 0.999) return "Flawless.";
+  if (accuracy >= 0.999) return "Clean sheet.";
   if (accuracy >= 0.8) return "Strong run.";
   if (accuracy >= 0.6) return "Solid work.";
-  return "Worth a rerun.";
+  return "Added to your review.";
 }
 
 function Stat({
   label,
   value,
-  bordered,
+  accent,
+  flag,
 }: {
   label: string;
   value: string;
-  bordered?: boolean;
+  accent?: boolean;
+  flag?: boolean;
 }) {
   return (
-    <div className={cx("py-7 pr-8", bordered && "border-l border-[var(--rule)] pl-8")}>
-      <div className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-3)]">
-        {label}
-      </div>
-      <div className="tnum mt-3 text-[36px] font-semibold leading-none tracking-[-0.03em]">
+    <div className="px-5 py-5">
+      <div className="label">{label}</div>
+      <div
+        className={cx(
+          "mono mt-2.5 text-[26px] font-medium leading-none tracking-[-0.02em]",
+          accent && "text-[var(--brass)]",
+          flag && "text-[var(--flag)]",
+        )}
+      >
         {value}
       </div>
     </div>

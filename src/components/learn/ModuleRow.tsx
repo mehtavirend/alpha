@@ -1,16 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import type { Level, Module } from "@/content/types";
 import { getConcept } from "@/content";
 import { levelStatus, moduleStats, type LevelStatus } from "@/lib/progression";
 import type { LevelProgress } from "@/store/progress";
+import type { ReviewQueue } from "@/lib/reviewQueue";
 import {
   ArrowRight,
   Button,
+  Check,
+  Grade,
+  Lock,
   Meter,
-  ScoreMarks,
   Tag,
   cx,
 } from "@/components/ui/primitives";
@@ -18,7 +22,7 @@ import {
 const DIFFICULTY_LABEL: Record<string, string> = {
   fundamentals: "Fundamentals",
   core: "Core",
-  advanced: "Advanced",
+  advanced: "Analytical",
   interview: "Interview",
 };
 
@@ -26,6 +30,7 @@ export function ModuleRow({
   module: mod,
   index,
   levels,
+  reviewQueue,
   currentLevelId,
   selectedLevelId,
   onSelect,
@@ -33,6 +38,7 @@ export function ModuleRow({
   module: Module;
   index: number;
   levels: Record<string, LevelProgress>;
+  reviewQueue: ReviewQueue;
   currentLevelId?: string;
   selectedLevelId: string | null;
   onSelect: (levelId: string | null) => void;
@@ -42,170 +48,153 @@ export function ModuleRow({
   const selected = ordered.find((l) => l.id === selectedLevelId);
 
   return (
-    <section className="border-t border-[var(--rule)] py-14">
-      <div className="flex items-start justify-between gap-16">
-        <div className="max-w-[520px]">
-          <div className="mono mb-3 text-[11px] tracking-[0.13em] text-[var(--ink-4)]">
-            {String(index + 1).padStart(2, "0")}
+    <section className="sheet mt-5 overflow-hidden">
+      {/* The module's own colour, finally doing a job: it identifies the track. */}
+      <div className="h-[3px] w-full" style={{ background: mod.accent }} aria-hidden />
+
+      <div className="flex flex-col gap-5 px-5 py-6 md:flex-row md:items-start md:justify-between md:gap-14 md:px-8 md:py-7">
+        <div className="max-w-[560px]">
+          <div className="flex items-center gap-3">
+            <span className="mono text-[11px] text-[var(--ink-3)]">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <h2 className="serif text-[23px] font-medium md:text-[26px]">{mod.name}</h2>
           </div>
-          <h2 className="tight text-[27px] font-semibold">{mod.name}</h2>
-          <p className="mt-2.5 text-[14.5px] leading-[1.6] text-[var(--ink-2)]">
+          <p className="mt-2 text-[14.5px] leading-[1.6] text-[var(--ink-2)]">
             {mod.description}
           </p>
         </div>
 
-        <div className="w-[236px] shrink-0 pt-9">
+        <div className="w-full shrink-0 md:w-[228px]">
           <div className="mono flex items-baseline justify-between text-[11.5px] text-[var(--ink-3)]">
             <span>
               <span className="text-[var(--ink)]">{stats.cleared}</span> / {stats.total} levels
             </span>
-            <ScoreMarks count={Math.round((stats.stars / Math.max(1, stats.maxStars)) * 3)} />
+            <Grade count={Math.round((stats.stars / Math.max(1, stats.maxStars)) * 3)} />
           </div>
-          <Meter value={stats.ratio} className="mt-3" />
-          <div className="mono mt-3 text-[11px] text-[var(--ink-4)]">
+          <Meter value={stats.ratio} className="mt-2.5" color={mod.accent} />
+          <div className="mono mt-2.5 text-[11px] text-[var(--ink-3)]">
             {mod.concepts.length} concepts ·{" "}
             {mod.levels.reduce((n, l) => n + l.questions.length, 0)} questions
           </div>
         </div>
       </div>
 
-      <div className="mt-12">
-        <LevelRail
-          levels={ordered}
-          progress={levels}
-          currentLevelId={currentLevelId}
-          selectedLevelId={selectedLevelId}
-          onSelect={onSelect}
-        />
-      </div>
-
-      <AnimatePresence initial={false}>
-        {selected ? (
-          <motion.div
-            key={selected.id}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
-          >
-            <LevelDetail
-              level={selected}
-              progress={levels[selected.id]}
-              status={levelStatus(selected, levels)}
-              onClose={() => onSelect(null)}
+      <div className="border-t border-[var(--rule)] bg-[var(--sheet-2)] px-5 py-5 md:px-8">
+        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:auto-rows-fr xl:grid-cols-4">
+          {ordered.map((level) => (
+            <LevelTile
+              key={level.id}
+              level={level}
+              status={levelStatus(level, levels)}
+              progress={levels[level.id]}
+              isCurrent={level.id === currentLevelId}
+              isSelected={level.id === selectedLevelId}
+              accent={mod.accent}
+              onSelect={onSelect}
             />
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+          ))}
+        </ul>
+
+        <AnimatePresence initial={false}>
+          {selected ? (
+            <motion.div
+              key={selected.id}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden"
+            >
+              <LevelDetail
+                level={selected}
+                progress={levels[selected.id]}
+                status={levelStatus(selected, levels)}
+                reviewCount={Object.values(reviewQueue).filter(
+                  (item) => item.levelId === selected.id,
+                ).length}
+                onClose={() => onSelect(null)}
+              />
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
     </section>
   );
 }
 
-function LevelRail({
-  levels,
+function LevelTile({
+  level,
+  status,
   progress,
-  currentLevelId,
-  selectedLevelId,
+  isCurrent,
+  isSelected,
+  accent,
   onSelect,
 }: {
-  levels: Level[];
-  progress: Record<string, LevelProgress>;
-  currentLevelId?: string;
-  selectedLevelId: string | null;
+  level: Level;
+  status: LevelStatus;
+  progress?: LevelProgress;
+  isCurrent: boolean;
+  isSelected: boolean;
+  accent: string;
   onSelect: (id: string | null) => void;
 }) {
+  const locked = status === "locked";
+  const cleared = status === "complete" || status === "perfect";
+
   return (
-    <div className="relative">
-      {/* Spine: one hairline running behind every marker. */}
-      <div
-        className="absolute left-0 right-0 top-[19px] h-px bg-[var(--rule)]"
-        aria-hidden
-      />
-      <ol className="relative flex items-start">
-        {levels.map((level) => {
-          const status = levelStatus(level, progress);
-          const p = progress[level.id];
-          const isCurrent = level.id === currentLevelId;
-          const isSelected = level.id === selectedLevelId;
-          const locked = status === "locked";
-          const cleared = status === "complete" || status === "perfect";
+    <li className="h-full">
+      <button
+        type="button"
+        disabled={locked}
+        onClick={() => onSelect(isSelected ? null : level.id)}
+        aria-current={isCurrent ? "step" : undefined}
+        aria-expanded={isSelected}
+        className={cx(
+          "group flex h-full w-full items-start gap-3 rounded-[var(--radius-sm)] border px-3.5 py-3 text-left transition-all duration-150",
+          locked
+            ? "cursor-default border-dashed border-[var(--rule-2)] bg-transparent"
+            : "cursor-pointer border-[var(--rule)] bg-[var(--sheet)] hover:border-[var(--ink-3)]",
+          isSelected && !locked && "border-[var(--navy)]",
+          isCurrent && !isSelected && !locked && "border-[var(--navy)]",
+        )}
+      >
+        <span
+          className={cx(
+            "mono mt-[1px] flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[5px] text-[11px]",
+            cleared && "text-white",
+            !cleared && !locked && "border border-[var(--rule-2)] text-[var(--ink-2)]",
+            locked && "text-[var(--ink-3)]",
+          )}
+          style={cleared ? { background: accent, color: "#0d1117" } : undefined}
+        >
+          {cleared ? <Check className="h-3.5 w-3.5" /> : locked ? <Lock /> : String(level.index).padStart(2, "0")}
+        </span>
 
-          return (
-            <li key={level.id} className="min-w-0 flex-1">
-              <button
-                type="button"
-                disabled={locked}
-                onClick={() => onSelect(isSelected ? null : level.id)}
-                aria-current={isCurrent ? "step" : undefined}
-                className={cx(
-                  "group flex w-full flex-col items-start gap-3 pr-6 text-left",
-                  locked ? "cursor-default" : "cursor-pointer",
-                )}
-              >
-                <span
-                  className={cx(
-                    "mono relative flex h-[38px] w-[38px] items-center justify-center rounded-[7px] text-[12.5px] transition-all duration-150",
-                    cleared && "bg-[var(--accent)] text-white",
-                    !cleared &&
-                      !locked &&
-                      "border bg-[var(--surface)] text-[var(--ink)] group-hover:border-[var(--ink)]",
-                    !cleared && !locked && isCurrent
-                      ? "border-[var(--ink)] font-medium"
-                      : !cleared && !locked
-                        ? "border-[var(--rule-strong)]"
-                        : "",
-                    locked &&
-                      "border border-dashed border-[var(--rule-strong)] bg-[var(--paper)] text-[var(--ink-4)]",
-                    // The expanded panel below already signals selection; the
-                    // marker only needs to firm up, not grow a second outline.
-                    isSelected && !cleared && !locked && "border-[var(--ink)]",
-                    isSelected && cleared && "shadow-[0_0_0_3px_var(--accent-soft)]",
-                  )}
-                >
-                  {cleared ? (
-                    <CheckMark />
-                  ) : locked ? (
-                    <LockMark />
-                  ) : (
-                    String(level.index).padStart(2, "0")
-                  )}
-                </span>
-
-                <span className="w-full pr-2">
-                  <span
-                    className={cx(
-                      "block text-[13.5px] font-medium leading-[1.35] transition-colors",
-                      locked
-                        ? "text-[var(--ink-4)]"
-                        : "text-[var(--ink)] group-hover:text-[var(--accent)]",
-                    )}
-                  >
-                    {level.title}
-                  </span>
-                  <span
-                    className={cx(
-                      "mono mt-1.5 block text-[10.5px] uppercase tracking-[0.1em]",
-                      isCurrent && !cleared
-                        ? "text-[var(--accent)]"
-                        : "text-[var(--ink-4)]",
-                    )}
-                  >
-                    {isCurrent && !cleared
-                      ? "Current"
-                      : cleared
-                        ? `${Math.round((p?.bestAccuracy ?? 0) * 100)}% best`
-                        : locked
-                          ? "Locked"
-                          : DIFFICULTY_LABEL[level.difficulty]}
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+        <span className="min-w-0 flex-1">
+          <span
+            className={cx(
+              "block text-[13.5px] font-medium leading-[1.35]",
+              locked ? "text-[var(--ink-3)]" : "text-[var(--ink)]",
+            )}
+          >
+            {level.title}
+          </span>
+          <span className="mono mt-1 block text-[10.5px] text-[var(--ink-3)]">
+            {isCurrent && !cleared
+              ? "Current"
+              : cleared
+                ? `${Math.round((progress?.bestAccuracy ?? 0) * 100)}% best`
+                : locked
+                  ? "Locked"
+                  : DIFFICULTY_LABEL[level.difficulty]}
+            {" · "}
+            {level.questions.length} questions
+          </span>
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -213,11 +202,13 @@ function LevelDetail({
   level,
   progress,
   status,
+  reviewCount,
   onClose,
 }: {
   level: Level;
   progress?: LevelProgress;
   status: LevelStatus;
+  reviewCount: number;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -227,23 +218,23 @@ function LevelDetail({
     .filter(Boolean);
 
   return (
-    <div className="mt-10 rounded-[var(--radius)] border border-[var(--rule)] bg-[var(--surface)]">
-      <div className="flex items-start justify-between gap-14 px-8 py-7">
-        <div className="max-w-[560px]">
-          <div className="mono flex items-center gap-3 text-[11px] uppercase tracking-[0.12em] text-[var(--ink-3)]">
+    <div className="sheet mt-4 px-5 py-5 md:px-7 md:py-6">
+      <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between md:gap-12">
+        <div className="max-w-[600px]">
+          <div className="mono flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--ink-3)]">
             <span>Level {String(level.index).padStart(2, "0")}</span>
-            <span className="h-3 w-px bg-[var(--rule-strong)]" />
+            <span className="h-3 w-px bg-[var(--rule-2)]" aria-hidden />
             <span>{DIFFICULTY_LABEL[level.difficulty]}</span>
-            <span className="h-3 w-px bg-[var(--rule-strong)]" />
+            <span className="h-3 w-px bg-[var(--rule-2)]" aria-hidden />
             <span>{level.questions.length} questions</span>
           </div>
 
-          <h3 className="tight mt-3 text-[20px] font-semibold">{level.title}</h3>
+          <h3 className="serif mt-2.5 text-[21px]">{level.title}</h3>
           <p className="mt-2 text-[14.5px] leading-[1.6] text-[var(--ink-2)]">
             {level.summary}
           </p>
 
-          <div className="mt-5 flex flex-wrap gap-1.5">
+          <div className="mt-4 flex flex-wrap gap-1.5">
             {concepts.map((c) =>
               c ? (
                 <Tag key={c.id} tone="quiet">
@@ -254,67 +245,63 @@ function LevelDetail({
           </div>
         </div>
 
-        <div className="flex w-[220px] shrink-0 flex-col items-end gap-4">
+        <div className="flex w-full shrink-0 flex-col gap-4 md:w-[212px]">
           {played ? (
             <div className="w-full">
               <div className="mono flex items-baseline justify-between text-[11px] text-[var(--ink-3)]">
-                <span>Best run</span>
+                <span>First result</span>
                 <span className="text-[var(--ink)]">
                   {Math.round((progress?.bestAccuracy ?? 0) * 100)}%
                 </span>
               </div>
               <Meter value={progress?.bestAccuracy ?? 0} className="mt-2" />
-              <div className="mono mt-3 flex items-center justify-between text-[11px] text-[var(--ink-4)]">
-                <span>{progress?.completions} completions</span>
-                <ScoreMarks count={progress?.stars ?? 0} />
+              <div className="mono mt-2.5 flex items-center justify-between text-[11px] text-[var(--ink-3)]">
+                <span>
+                  Completed
+                </span>
+                <Grade count={progress?.stars ?? 0} />
               </div>
             </div>
           ) : (
-            <p className="mono text-right text-[11px] leading-relaxed text-[var(--ink-4)]">
-              {status === "available" ? "Not attempted" : "In progress"}
-              <br />~{Math.max(2, Math.round(level.questions.length * 0.8))} min
+            <p className="mono text-[11px] leading-relaxed text-[var(--ink-3)]">
+              {status === "available" ? "Not attempted" : "In progress"} · about{" "}
+              {Math.max(2, Math.round(level.questions.length * 0.8))} min
             </p>
           )}
 
-          <Button
-            className="w-full pr-5"
-            onClick={() => router.push(`/session/${level.id}`)}
-          >
-            {played ? "Practice again" : "Start level"}
-            <ArrowRight />
-          </Button>
+          {played ? (
+            <>
+              <div className="flex h-10 w-full items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--linked)] bg-[var(--linked-soft)] text-[13px] font-semibold text-[var(--linked)]">
+                <Check className="h-3.5 w-3.5" />
+                Completed
+              </div>
+              {reviewCount > 0 ? (
+                <Link href="/practice" className="w-full">
+                  <Button variant="outline" className="w-full">
+                    Weakness review · {reviewCount}
+                    <ArrowRight />
+                  </Button>
+                </Link>
+              ) : null}
+            </>
+          ) : (
+            <Button
+              className="w-full"
+              onClick={() => router.push(`/session/${level.id}`)}
+            >
+              Start level
+              <ArrowRight />
+            </Button>
+          )}
           <button
             type="button"
             onClick={onClose}
-            className="mono text-[11px] uppercase tracking-[0.11em] text-[var(--ink-4)] transition-colors hover:text-[var(--ink-2)]"
+            className="mono cursor-pointer text-[11px] text-[var(--ink-3)] transition-colors hover:text-[var(--ink)]"
           >
             Close
           </button>
         </div>
       </div>
     </div>
-  );
-}
-
-function CheckMark() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path
-        d="M3.5 8.4l3 3 6-6.8"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function LockMark() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <rect x="3.5" y="7" width="9" height="6" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M5.8 7V5.4a2.2 2.2 0 014.4 0V7" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
   );
 }

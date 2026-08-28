@@ -1,6 +1,6 @@
 # Alpha
 
-Adaptive practice app for investment-banking interview technicals. Five modules (Accounting, Valuation, DCF, M&A, LBO) broken into levels; each level is a short question session that grades answers, updates a per-concept mastery model, and feeds an adaptive recommender that decides what to serve next.
+Adaptive practice app for investment-banking interview technicals. Six modules (Accounting, Valuation, DCF, M&A, LBO, Restructuring) are broken into ten levels each; every level is a ten-question session that grades answers, updates a per-concept mastery model, and feeds an adaptive recommender that decides what to serve next.
 
 Content is authored as typed TypeScript and practice progress lives in `localStorage`. The only server-side concern is authentication, there is still no database.
 
@@ -17,7 +17,7 @@ Content is authored as typed TypeScript and practice progress lives in `localSto
 | Fonts | `next/font/google`, Newsreader (display), IBM Plex Sans (UI), IBM Plex Mono (data) |
 | Lint | ESLint 9 flat config (`eslint-config-next`) |
 
-No test runner is installed. No component library, all UI is local (`src/components/ui/primitives.tsx`).
+Tests use Node's built-in test runner through `tsx`. No component library is installed, all UI is local (`src/components/ui/primitives.tsx`).
 
 ## Run and test
 
@@ -27,9 +27,11 @@ npm run dev      # http://localhost:3000
 npm run build    # production build; also the type check that matters
 npm run start    # serve the production build
 npm run lint     # eslint
+npm test         # all unit, curriculum, and authoring-contract tests
+npm run audit:originality -- /absolute/path/reference.docx
 ```
 
-There are no unit tests. Verification is: `npm run build` (catches type errors across the whole content tree) plus driving the app in a browser. For browser checks use the `webapp-testing` skill, Playwright against `npm run dev` on port 3000. `src/app/session/[levelId]/page.tsx` uses `generateStaticParams`, so every level route is statically enumerable from `ALL_LEVELS`.
+Verification is `npm test`, `npm run lint`, `npm run build`, the originality audit when reference material informed taxonomy, plus driving the app in a browser. For browser checks use the `webapp-testing` skill against `npm run dev` on port 3000. `src/app/session/[levelId]/page.tsx` is forced dynamic because it performs a server-side entitlement check before rendering a level.
 
 Progress is in `localStorage`. To reset state during testing, either use the Reset control at the bottom of `/progress` or clear the `alpha-progress-v2` key.
 
@@ -131,19 +133,20 @@ Curriculum
         └── Question[]
 ```
 
-Current size: 5 modules, 32 concepts, 28 levels, 170 questions.
+Current size: 6 modules, 55 concepts, 60 levels, 600 questions.
 
 | Module | Levels | Concepts | Questions | Accent |
 | --- | --- | --- | --- | --- |
-| accounting | 8 | 9 | 68 | `#0e7a52` |
-| valuation | 8 | 7 | 56 | `#60a5fa` |
-| dcf | 4 | 6 | 17 | `#f59e0b` |
-| ma | 4 | 5 | 14 | `#a78bfa` |
-| lbo | 4 | 5 | 15 | `#f472b6` |
+| accounting | 10 | 9 | 100 | `#0e7a52` |
+| valuation | 10 | 7 | 100 | `#60a5fa` |
+| dcf | 10 | 10 | 100 | `#f59e0b` |
+| ma | 10 | 9 | 100 | `#a78bfa` |
+| lbo | 10 | 10 | 100 | `#f472b6` |
+| restructuring | 10 | 10 | 100 | `#dc6b2f` |
 
-`accent` is rendered, it is the rule at the top of each module sheet, the fill of a cleared level marker, and the module progress meter. Accounting levels 1–6 and Valuation levels 1–4 are the authored question bank; the levels after them are the older mixed-format drills (impact / numeric / order / multi) kept as capstones.
+`accent` is rendered as the rule at the top of each module sheet, the fill of a cleared level marker, and the module progress meter. Every module progresses from core mechanics to applied interview work. Questions nine and ten of every level are advanced or interview difficulty, at least two of the final four questions use an applied format, and every module's tenth level contains at least four grouped models.
 
-Module order in `MODULES` (`src/content/index.ts`) *is* the recommended path: Accounting first because everything leans on it, LBO last because it composes the rest.
+Module order in `MODULES` (`src/content/index.ts`) *is* the recommended path: Accounting first because everything leans on it, then Valuation, DCF, M&A, LBO, and Restructuring. Restructuring sits last because it applies valuation and capital-structure mechanics after the original financing stops working.
 
 ### Question kinds
 
@@ -151,13 +154,14 @@ Every question carries `id`, `concepts[]` (first entry is primary), `difficulty`
 
 | `kind` | Shape | Count | Grading |
 | --- | --- | --- | --- |
-| `choice` | `options[]` (each with optional `rebuttal`), `answerId` | 122 | Exact id match |
-| `multi` | `options[]`, `answerIds[]` | 7 | All-or-nothing, no partial credit; `parts` marks per-option correctness |
-| `numeric` | `answer`, `tolerance` (default 0.01), `unit`, `format` | 27 | Absolute tolerance |
-| `order` | `steps[]` **authored in correct order** | 7 | Position-by-position; display order comes from `seededShuffle` |
-| `impact` | `lines[]` of `{ id, label, answer, tolerance }`, `mode: "delta" \| "direction" \| "value"` | 7 | Every line must match |
+| `choice` | `options[]` (each with optional `rebuttal`), `answerId` | 193 | Exact id match |
+| `multi` | `options[]`, `answerIds[]` | 56 | All-or-nothing, no partial credit; `parts` marks per-option correctness |
+| `numeric` | `answer`, `tolerance` (default 0.01), `unit`, `format` | 203 | Absolute tolerance |
+| `order` | `steps[]` **authored in correct order** | 41 | Position-by-position; display order comes from `seededShuffle` |
+| `impact` | `lines[]` of `{ id, label, answer, tolerance }`, `mode: "delta" \| "direction" \| "value"` | 48 | Every line must match |
+| `model` | grouped `sections[]`, each containing workbook-style `lines[]` | 59 | Every line across every section must match |
 
-`impact` is the three-statement question: "what happens to IS / BS / CF." `mode` picks the input affordance, `delta` (direction toggle + magnitude), `direction` (toggle only, answers are -1/0/1), `value` (signed numeric per line).
+`impact` is a compact multi-line mechanics question. `mode` picks the input affordance: `delta` uses a direction toggle plus magnitude, `direction` uses the toggle only with -1/0/1 answers, and `value` accepts a signed numeric answer per line. `model` expands that interaction into named workbook sections for three-statement, valuation, transaction, debt, returns, liquidity, and recovery cases.
 
 `difficulty` is `fundamentals | core | advanced | interview`, with `DIFFICULTY_WEIGHT` = 1 / 1.15 / 1.35 / 1.6. That weight drives both XP and how far an answer moves the mastery estimate.
 
@@ -286,4 +290,4 @@ Session components:
 - **The component classes in `globals.css` (`.serif`, `.mono`, `.label`, `.sheet`) live inside `@layer components`.** They must stay there: unlayered CSS outranks Tailwind's utility layer, so moving them out silently breaks every `font-semibold` on a `.serif` element and every `border-l-[var(--flag)]` on a `.sheet`.
 - Responsive is a requirement, not a pass: breakpoints at 390 / 768 / 1024 / 1440, bottom tab bar below `md`, no horizontal scroll.
 - `"use client"` on anything touching the store, `motion`, or hooks. Only `src/app/session/[levelId]/page.tsx` and `layout.tsx` are server components.
-- Adding a module: create `src/content/modules/<id>.ts`, add the id to `ModuleId` in `types.ts`, import and append to `MODULES` in `index.ts`. Everything downstream (indices, counts, mastery backfill, recommender) derives from that array.
+- Adding a module: create `src/content/modules/<id>/index.ts`, add the id to `ModuleId` in `types.ts`, import and append it to `MODULES` in `index.ts`. Everything downstream, including indices, counts, mastery backfill, recommender, and entitlement filtering, derives from that array.

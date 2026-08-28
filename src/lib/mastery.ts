@@ -23,7 +23,7 @@ export const INITIAL_STRENGTH = 0.3;
 /** Days for the forgetting curve to pull an unpracticed concept most of the way to the floor. */
 const DECAY_TIME_CONSTANT_DAYS = 30;
 
-/** Decayed strength never falls below this — you do not forget everything. */
+/** Decayed strength never falls below this, you do not forget everything. */
 const DECAY_FLOOR = 0.4;
 
 export function blankMastery(conceptId: string): ConceptMastery {
@@ -75,7 +75,7 @@ export function applyAnswer(
 
 /**
  * Strength adjusted for time since last practice. Stored strength is never
- * mutated by decay — the decay is applied at read time so that a student who
+ * mutated by decay, the decay is applied at read time so that a student who
  * comes back after a month sees honest numbers without their history being
  * rewritten.
  */

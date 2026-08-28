@@ -364,8 +364,8 @@ export function Cross({ className }: { className?: string }) {
 export function Lock({ className }: { className?: string }) {
   return (
     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" className={className} aria-hidden>
-      <rect x="3.5" y="7" width="9" height="6" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M5.8 7V5.4a2.2 2.2 0 014.4 0V7" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="3.4" y="6.9" width="9.2" height="6.2" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M5.8 6.9V5.4a2.2 2.2 0 014.4 0v1.5" stroke="currentColor" strokeWidth="1.6" />
     </svg>
   );
 }
@@ -385,8 +385,8 @@ export function ProMark({
   } as const;
 
   return (
-    <span className={cx("inline-flex items-center gap-1.5", tones[tone], className)}>
-      <Lock className="h-3 w-3" />
+    <span className={cx("inline-flex items-center gap-1", tones[tone], className)}>
+      <Lock className="h-[1em] w-[1em] shrink-0" />
       <span>Pro</span>
     </span>
   );

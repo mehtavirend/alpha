@@ -1,1167 +1,163 @@
-import type { Module } from "../../types";
+import type { Difficulty, Level, Module, Question, QuestionKind } from "../../types";
+
+type Draft<K extends QuestionKind> = Omit<Extract<Question, { kind: K }>, "id">;
+type DraftQuestion = { [K in QuestionKind]: Draft<K> }[QuestionKind];
+type OptionDraft = [text: string, rebuttal?: string];
+
+const optionIds = ["a", "b", "c", "d", "e"];
+const makeOptions = (drafts: OptionDraft[]) => drafts.map(([text, rebuttal], index) => ({ id: optionIds[index], text, ...(rebuttal ? { rebuttal } : {}) }));
+const c = (concepts: string[], difficulty: Difficulty, prompt: string, drafts: OptionDraft[], answer: number, explanation: string, context?: string): Draft<"choice"> => ({ kind: "choice", concepts, difficulty, prompt, options: makeOptions(drafts), answerId: optionIds[answer], explanation, ...(context ? { context } : {}) });
+const m = (concepts: string[], difficulty: Difficulty, prompt: string, drafts: OptionDraft[], answers: number[], explanation: string, context?: string): Draft<"multi"> => ({ kind: "multi", concepts, difficulty, prompt, options: makeOptions(drafts), answerIds: answers.map((answer) => optionIds[answer]), explanation, ...(context ? { context } : {}) });
+const n = (concepts: string[], difficulty: Difficulty, prompt: string, answer: number, unit: string, explanation: string, context?: string): Draft<"numeric"> => ({ kind: "numeric", concepts, difficulty, prompt, answer, unit, explanation, ...(context ? { context } : {}) });
+const o = (concepts: string[], difficulty: Difficulty, prompt: string, steps: string[], explanation: string): Draft<"order"> => ({ kind: "order", concepts, difficulty, prompt, steps: steps.map((text, index) => ({ id: `step-${index + 1}`, text })), explanation });
+const impact = (concepts: string[], difficulty: Difficulty, prompt: string, lines: [string, number][], explanation: string, context: string): Draft<"impact"> => ({ kind: "impact", concepts, difficulty, prompt, context, mode: "direction", lines: lines.map(([label, answer], index) => ({ id: `line-${index + 1}`, label, answer })), explanation });
+const model = (concepts: string[], prompt: string, context: string, sections: [string, [string, number][]][], explanation: string): Draft<"model"> => ({ kind: "model", concepts, difficulty: "interview", prompt, context, unit: "$M except multiples, percentages, and per-share values", sections: sections.map(([title, lines], sectionIndex) => ({ id: `section-${sectionIndex + 1}`, title, lines: lines.map(([label, answer], lineIndex) => ({ id: `s${sectionIndex + 1}-l${lineIndex + 1}`, label, response: "value", answer })) })), explanation });
+const level = (id: string, index: number, title: string, summary: string, difficulty: Difficulty, questions: DraftQuestion[]): Level => ({ id, moduleId: "valuation", index, title, summary, difficulty, questions: questions.map((question, questionIndex) => ({ ...question, id: `${id}-q${questionIndex + 1}` } as Question)) });
+
+const ev = ["val-ev-eq"];
+const multiple = ["val-multiples"];
+const comps = ["val-comps"];
+const precedents = ["val-precedents"];
+const methods = ["val-methodologies"];
+const ebitda = ["val-ebitda"];
+const diluted = ["val-diluted"];
 
 export const valuation: Module = {
   id: "valuation",
   name: "Valuation",
-  tagline: "Enterprise value, multiples, comps",
-  description:
-    "The vocabulary of the job. Enterprise versus equity value is the single most common place candidates quietly lose credibility.",
+  tagline: "Value the business, then defend the range",
+  description: "Build the bridge from operating performance to enterprise value, equity value, and a recommendation that survives follow-up questions.",
   accent: "#60a5fa",
   icon: "◧",
   concepts: [
-    {
-      id: "val-ev-eq",
-      moduleId: "valuation",
-      name: "Enterprise vs. Equity Value",
-      blurb: "The bridge between what the business is worth and what shareholders own.",
-    },
-    {
-      id: "val-multiples",
-      moduleId: "valuation",
-      name: "Multiples",
-      blurb: "Which numerator pairs with which denominator, and why.",
-    },
-    {
-      id: "val-comps",
-      moduleId: "valuation",
-      name: "Comparable Companies",
-      blurb: "Selecting a peer set and reading the spread.",
-    },
-    {
-      id: "val-precedents",
-      moduleId: "valuation",
-      name: "Precedent Transactions",
-      blurb: "Control premiums, synergies, and why precedents run high.",
-    },
-    {
-      id: "val-methodologies",
-      moduleId: "valuation",
-      name: "Methodology Selection",
-      blurb: "Ranking the approaches and defending the football field.",
-    },
-    {
-      id: "val-ebitda",
-      moduleId: "valuation",
-      name: "EBITDA & Operating Metrics",
-      blurb: "What EBITDA proxies for, and what has to be normalised out of it.",
-    },
-    {
-      id: "val-diluted",
-      moduleId: "valuation",
-      name: "Diluted Shares",
-      blurb: "Treasury stock method, options, and convertibles.",
-    },
+    { id: "val-ev-eq", moduleId: "valuation", name: "Enterprise vs. Equity Value", blurb: "Translate between operating value and the residual value available to common shareholders." },
+    { id: "val-multiples", moduleId: "valuation", name: "Multiples", blurb: "Pair each value measure with a financially consistent operating or equity metric." },
+    { id: "val-comps", moduleId: "valuation", name: "Comparable Companies", blurb: "Select relevant public peers and turn their trading data into a defensible range." },
+    { id: "val-precedents", moduleId: "valuation", name: "Precedent Transactions", blurb: "Interpret acquisition prices through control, timing, competition, and expected synergies." },
+    { id: "val-methodologies", moduleId: "valuation", name: "Methodology Selection", blurb: "Choose, reconcile, and communicate valuation methods without implying false precision." },
+    { id: "val-ebitda", moduleId: "valuation", name: "EBITDA and Operating Metrics", blurb: "Normalize earnings and judge whether the denominator represents sustainable performance." },
+    { id: "val-diluted", moduleId: "valuation", name: "Diluted Shares", blurb: "Capture options, awards, and convertibles when moving from equity value to per-share value." },
   ],
   levels: [
-    /* ------------------------------------------------------------ level 1 */
-    {
-      id: "val-b1",
-      moduleId: "valuation",
-      index: 1,
-      title: "Enterprise Value Basics",
-      summary: "What EV and equity value each represent, and what sits in between.",
-      difficulty: "fundamentals",
-      questions: [
-        {
-          id: "val-b1-q1",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "fundamentals",
-          prompt: "What does enterprise value represent?",
-          options: [
-            { id: "a", text: "The company's market capitalization", rebuttal: "Market cap is the equity slice only. EV covers every capital provider." },
-            { id: "b", text: "The value of the company's core operations to all investors" },
-            { id: "c", text: "The value of equity plus dividends" },
-            { id: "d", text: "The total assets on the balance sheet" },
-          ],
-          answerId: "b",
-          explanation:
-            "Enterprise Value represents the total value of a company's core operating business to all capital providers (both debt and equity holders), excluding non-operating assets like excess cash.",
-        },
-        {
-          id: "val-b1-q2",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "fundamentals",
-          prompt: "What does equity value represent?",
-          options: [
-            { id: "a", text: "The value to all investors", rebuttal: "That is enterprise value. Equity value is what is left after the debt holders are paid." },
-            { id: "b", text: "The value of debt" },
-            { id: "c", text: "The value attributable to shareholders" },
-            { id: "d", text: "The liquidation value" },
-          ],
-          answerId: "c",
-          explanation:
-            "Equity Value (Market Capitalization) represents the value belonging specifically to common shareholders, what they would receive after all debt and other obligations are paid.",
-        },
-        {
-          id: "val-b1-q3",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "fundamentals",
-          prompt: "Which formula correctly expresses enterprise value?",
-          options: [
-            { id: "a", text: "EV = Equity Value – Debt + Cash", rebuttal: "Signs inverted. Debt is a claim you assume; cash is a claim you get back." },
-            { id: "b", text: "EV = Equity Value + Debt – Cash" },
-            { id: "c", text: "EV = Assets – Liabilities" },
-            { id: "d", text: "EV = Market Cap + Retained Earnings" },
-          ],
-          answerId: "b",
-          explanation:
-            "Standard EV formula: EV = Equity Value + Debt - Cash. Add debt (claim on the company) and subtract cash (non-operating asset that reduces net acquisition cost).",
-        },
-        {
-          id: "val-b1-q4",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "fundamentals",
-          prompt: "Why do we subtract cash in the enterprise value formula?",
-          options: [
-            { id: "a", text: "Cash is not an operating asset" },
-            { id: "b", text: "Cash increases net debt" },
-            { id: "c", text: "Cash always belongs to lenders" },
-            { id: "d", text: "Cash is taxed differently" },
-          ],
-          answerId: "a",
-          explanation:
-            "Cash is subtracted because it's an excess, non-operating asset not needed to generate operating earnings. When acquiring a company, you effectively get the cash back, reducing your net cost.",
-          hint: "Think about buying the company: the cash on its balance sheet comes back to you at close.",
-        },
-        {
-          id: "val-b1-q5",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "fundamentals",
-          prompt: "Which of the following is not a component of enterprise value?",
-          options: [
-            { id: "a", text: "Debt" },
-            { id: "b", text: "Preferred Stock" },
-            { id: "c", text: "Minority Interest" },
-            { id: "d", text: "Accounts Payable" },
-          ],
-          answerId: "d",
-          explanation:
-            "Accounts Payable is an operating liability, not part of the EV calculation. EV includes Debt, Preferred Stock, and Minority Interest, all non-operational financing sources with claims on the company.",
-          hint: "Operating liabilities are already reflected in the earnings you are applying the multiple to.",
-        },
-        {
-          id: "val-b1-q6",
-          kind: "choice",
-          concepts: ["val-ev-eq", "val-diluted"],
-          difficulty: "fundamentals",
-          prompt: "What does the market capitalization of a company represent?",
-          options: [
-            { id: "a", text: "Book value of equity", rebuttal: "Book value is an accounting figure. Market cap is what the market will pay today." },
-            { id: "b", text: "Current share price × diluted shares outstanding" },
-            { id: "c", text: "Total debt minus cash" },
-            { id: "d", text: "Operating value" },
-          ],
-          answerId: "b",
-          explanation:
-            "Market Capitalization = Share Price × Shares Outstanding. It represents the total market value of a company's equity. Use diluted shares for completeness in valuation work.",
-        },
-        {
-          id: "val-b1-q7",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "fundamentals",
-          prompt: "Which of the following is an example of a non-operating asset?",
-          options: [
-            { id: "a", text: "Accounts Receivable" },
-            { id: "b", text: "Inventory" },
-            { id: "c", text: "Cash and Marketable Securities" },
-            { id: "d", text: "PP&E" },
-          ],
-          answerId: "c",
-          explanation:
-            "Cash and marketable securities don't generate operating returns, they're financial assets. A/R, Inventory, and PP&E are all operational assets used in the core business.",
-        },
-        {
-          id: "val-b1-q8",
-          kind: "choice",
-          concepts: ["val-multiples"],
-          difficulty: "fundamentals",
-          prompt: "Which valuation multiple uses enterprise value in the numerator?",
-          options: [
-            { id: "a", text: "P/E", rebuttal: "Price is equity value, so the denominator has to be an equity metric like net income." },
-            { id: "b", text: "EV/EBITDA" },
-            { id: "c", text: "Price/Book" },
-            { id: "d", text: "Dividend Yield" },
-          ],
-          answerId: "b",
-          explanation:
-            "EV/EBITDA uses Enterprise Value in the numerator, making it capital structure-neutral. It compares enterprise value to operating earnings available to all investors.",
-        },
-        {
-          id: "val-b1-q9",
-          kind: "choice",
-          concepts: ["val-multiples"],
-          difficulty: "fundamentals",
-          prompt: "Which valuation multiple uses equity value in the numerator?",
-          options: [
-            { id: "a", text: "EV/EBITDA" },
-            { id: "b", text: "EV/EBIT" },
-            { id: "c", text: "P/E" },
-            { id: "d", text: "EV/Sales" },
-          ],
-          answerId: "c",
-          explanation:
-            "P/E = Price (Equity Value) / Earnings (Net Income). Equity value in numerator, earnings to equity holders in denominator. Capital structure-dependent metric.",
-        },
-        {
-          id: "val-b1-q10",
-          kind: "choice",
-          concepts: ["val-ebitda"],
-          difficulty: "fundamentals",
-          prompt: "What does EBITDA approximate?",
-          options: [
-            { id: "a", text: "Cash flow available to all investors" },
-            { id: "b", text: "Net income to equity holders" },
-            { id: "c", text: "Free cash flow to equity" },
-            { id: "d", text: "GAAP profit", rebuttal: "EBITDA is not a GAAP measure at all, it is a constructed proxy." },
-          ],
-          answerId: "a",
-          explanation:
-            "EBITDA (Earnings Before Interest, Taxes, Depreciation, Amortization) approximates operating cash flow before financing costs, taxes, and working capital changes, available to both debt and equity holders.",
-        },
-      ],
-    },
-
-    /* ------------------------------------------------------------ level 2 */
-    {
-      id: "val-b2",
-      moduleId: "valuation",
-      index: 2,
-      title: "EV Mechanics",
-      summary: "Running the bridge in both directions, and what actually moves EV.",
-      difficulty: "core",
-      questions: [
-        {
-          id: "val-b2-q1",
-          kind: "numeric",
-          concepts: ["val-ev-eq"],
-          difficulty: "core",
-          context: "A company has a $200M market cap, $50M of debt, and $10M of cash.",
-          prompt: "What is enterprise value, in millions?",
-          answer: 240,
-          unit: "$M",
-          format: "$ in millions",
-          explanation: "EV = Market Cap + Debt - Cash = $200M + $50M - $10M = $240M.",
-        },
-        {
-          id: "val-b2-q2",
-          kind: "numeric",
-          concepts: ["val-multiples"],
-          difficulty: "core",
-          context: "A company's EV/EBITDA multiple is 8x and EBITDA is $50M.",
-          prompt: "What is enterprise value, in millions?",
-          answer: 400,
-          unit: "$M",
-          format: "$ in millions",
-          explanation: "EV = EV/EBITDA × EBITDA = 8 × $50M = $400M.",
-        },
-        {
-          id: "val-b2-q3",
-          kind: "numeric",
-          concepts: ["val-ev-eq"],
-          difficulty: "core",
-          context: "EV is $400M, debt is $100M and cash is $20M.",
-          prompt: "What is equity value, in millions?",
-          answer: 320,
-          unit: "$M",
-          format: "$ in millions",
-          explanation:
-            "Rearranging the EV formula: Equity Value = EV - Debt + Cash = $400M - $100M + $20M = $320M.",
-          hint: "Run the bridge backwards: subtract what you added, add back what you subtracted.",
-        },
-        {
-          id: "val-b2-q4",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "core",
-          prompt: "Which of the following would decrease enterprise value?",
-          options: [
-            { id: "a", text: "Issue new debt", rebuttal: "Debt raised as cash is EV-neutral; debt is a component of EV, so issuing it alone does not reduce EV." },
-            { id: "b", text: "Repay debt" },
-            { id: "c", text: "Acquire another company" },
-            { id: "d", text: "Increase EBITDA" },
-          ],
-          answerId: "b",
-          explanation:
-            "Repaying debt decreases EV because debt is a component of EV. EV = Equity + Debt - Cash, so reducing debt reduces EV (all else equal).",
-        },
-        {
-          id: "val-b2-q5",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "core",
-          prompt: "If a company issues stock and keeps the cash, what happens to EV?",
-          options: [
-            { id: "a", text: "EV increases", rebuttal: "Equity value rises, but so does cash, and cash is subtracted. They cancel." },
-            { id: "b", text: "EV decreases" },
-            { id: "c", text: "EV stays the same" },
-            { id: "d", text: "EV doubles" },
-          ],
-          answerId: "c",
-          explanation:
-            "Issuing stock increases Equity Value by X and increases Cash by X. Since EV = Equity + Debt - Cash, the equity increase is offset by the cash increase, leaving EV unchanged.",
-          hint: "Nothing about the operating business changed, so EV should not change either.",
-        },
-        {
-          id: "val-b2-q6",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "core",
-          prompt: "If a company uses $100M in cash to repay debt, what happens to EV?",
-          options: [
-            { id: "a", text: "No change" },
-            { id: "b", text: "Increases $100M" },
-            { id: "c", text: "Decreases $100M", rebuttal: "Debt falls $100M, but the cash you subtract also falls $100M. The two offset exactly." },
-            { id: "d", text: "Increases $50M" },
-          ],
-          answerId: "a",
-          explanation:
-            "Cash ↓$100M and Debt ↓$100M. In the EV formula (EV = Equity + Debt - Cash), both components change by the same amount in opposite directions, so EV is unchanged.",
-        },
-        {
-          id: "val-b2-q7",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "core",
-          prompt: "Which of the following is added to equity value to calculate EV?",
-          options: [
-            { id: "a", text: "Cash" },
-            { id: "b", text: "Deferred Tax Asset" },
-            { id: "c", text: "Debt" },
-            { id: "d", text: "Treasury Stock" },
-          ],
-          answerId: "c",
-          explanation:
-            "EV = Equity Value + Debt - Cash. Debt is added to equity value because it represents another claim on the company's assets and cash flows.",
-        },
-        {
-          id: "val-b2-q8",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "core",
-          prompt: "Why is minority interest added to enterprise value?",
-          options: [
-            { id: "a", text: "To reflect control premium" },
-            {
-              id: "b",
-              text: "Because consolidated EBITDA includes minority-owned subsidiaries",
-            },
-            { id: "c", text: "To adjust for tax differences" },
-            { id: "d", text: "To exclude non-controlling shareholders" },
-          ],
-          answerId: "b",
-          explanation:
-            "When you consolidate a majority-owned subsidiary, you include 100% of its EBITDA but only own part of it. Minority interest represents the portion owned by others, so it's added to EV to reflect the full enterprise value.",
-          hint: "The rule is consistency: if 100% of the earnings are in the denominator, 100% of the claims belong in the numerator.",
-        },
-        {
-          id: "val-b2-q9",
-          kind: "choice",
-          concepts: ["val-multiples"],
-          difficulty: "core",
-          prompt:
-            "If a company's EV/EBITDA multiple rises but EBITDA stays constant, what must have changed?",
-          options: [
-            { id: "a", text: "Market Cap increased" },
-            { id: "b", text: "Debt decreased" },
-            { id: "c", text: "Cash increased" },
-            { id: "d", text: "All of the above" },
-          ],
-          answerId: "a",
-          explanation:
-            "If EV/EBITDA rises and EBITDA is constant, then EV must have increased. Since EV = Equity + Debt - Cash, the most likely driver is Market Cap (Equity Value) increasing.",
-        },
-        {
-          id: "val-b2-q10",
-          kind: "numeric",
-          concepts: ["val-multiples"],
-          difficulty: "core",
-          context: "A company has EV of $500M and EBITDA of $50M.",
-          prompt: "What is its EV/EBITDA multiple?",
-          answer: 10,
-          unit: "x",
-          format: "Enter a multiple, e.g. 8",
-          explanation: "EV/EBITDA = $500M / $50M = 10x.",
-        },
-      ],
-    },
-
-    /* ------------------------------------------------------------ level 3 */
-    {
-      id: "val-b3",
-      moduleId: "valuation",
-      index: 3,
-      title: "Choosing the Right Multiple",
-      summary:
-        "Which metric survives differences in tax, leverage and profitability.",
-      difficulty: "advanced",
-      questions: [
-        {
-          id: "val-b3-q1",
-          kind: "choice",
-          concepts: ["val-multiples"],
-          difficulty: "advanced",
-          prompt:
-            "Which of the following multiples best compares companies with different tax rates?",
-          options: [
-            { id: "a", text: "P/E", rebuttal: "Net income is after tax, so a different tax rate changes the multiple without anything operational changing." },
-            { id: "b", text: "EV/EBITDA" },
-            { id: "c", text: "Price/Book" },
-            { id: "d", text: "Dividend Yield" },
-          ],
-          answerId: "b",
-          explanation:
-            "EV/EBITDA is pre-tax (EBITDA is before taxes), so it's not affected by different tax rates. P/E uses Net Income which is post-tax, making comparisons difficult across different tax jurisdictions.",
-        },
-        {
-          id: "val-b3-q2",
-          kind: "choice",
-          concepts: ["val-multiples"],
-          difficulty: "advanced",
-          prompt: "Why is P/E considered a post-debt multiple?",
-          options: [
-            { id: "a", text: "It uses Enterprise Value" },
-            { id: "b", text: "It uses pre-interest income" },
-            { id: "c", text: "It's based on Net Income, after interest expense" },
-            { id: "d", text: "It ignores capital structure" },
-          ],
-          answerId: "c",
-          explanation:
-            "P/E is based on Net Income, which is calculated after interest expense has been deducted. Therefore, it's affected by capital structure (amount of debt) and is a \"post-debt\" metric.",
-        },
-        {
-          id: "val-b3-q3",
-          kind: "choice",
-          concepts: ["val-ebitda", "val-comps"],
-          difficulty: "advanced",
-          prompt:
-            "Which of the following items would you adjust out when normalizing EBITDA?",
-          options: [
-            { id: "a", text: "Recurring rent expense" },
-            { id: "b", text: "One-time restructuring charge" },
-            { id: "c", text: "Payroll" },
-            { id: "d", text: "Cost of goods sold" },
-          ],
-          answerId: "b",
-          explanation:
-            "When normalizing EBITDA, remove non-recurring, one-time items like restructuring charges to show run-rate operating performance. Keep recurring operating expenses like rent, payroll, and COGS.",
-        },
-        {
-          id: "val-b3-q4",
-          kind: "choice",
-          concepts: ["val-precedents", "val-methodologies"],
-          difficulty: "advanced",
-          prompt: "Which valuation method gives the highest value in strong markets?",
-          options: [
-            { id: "a", text: "DCF" },
-            { id: "b", text: "Precedent Transactions" },
-            { id: "c", text: "Public Comps", rebuttal: "Comps reflect where minority stakes trade, no control premium is embedded." },
-            { id: "d", text: "Book Value" },
-          ],
-          answerId: "b",
-          explanation:
-            "Precedent Transactions typically yield the highest values because they include control premiums and often occur during favorable market conditions when buyers are aggressive. DCF is theoretical; public comps reflect current market.",
-        },
-        {
-          id: "val-b3-q5",
-          kind: "choice",
-          concepts: ["val-methodologies"],
-          difficulty: "advanced",
-          prompt: "Which is the most theoretically correct valuation method?",
-          options: [
-            { id: "a", text: "DCF" },
-            { id: "b", text: "Public Comps", rebuttal: "Comps tell you what the market is paying, not what the business is worth." },
-            { id: "c", text: "Precedent Transactions" },
-            { id: "d", text: "Book Value" },
-          ],
-          answerId: "a",
-          explanation:
-            "DCF is most theoretically sound because it values based on intrinsic cash flow generation ability, not market sentiment. It's forward-looking and captures the fundamental value drivers.",
-        },
-        {
-          id: "val-b3-q6",
-          kind: "choice",
-          concepts: ["val-comps", "val-multiples"],
-          difficulty: "advanced",
-          prompt: "If a company's EV/EBITDA is lower than peers, it may indicate:",
-          options: [
-            { id: "a", text: "Overvaluation" },
-            { id: "b", text: "Undervaluation" },
-            { id: "c", text: "Higher growth", rebuttal: "Higher growth normally earns a premium multiple, not a discount." },
-            { id: "d", text: "Lower margins" },
-          ],
-          answerId: "b",
-          explanation:
-            "Lower EV/EBITDA than peers suggests the company is cheaper relative to its earnings, potential undervaluation. However, could also indicate lower growth prospects or higher risk. Requires further analysis.",
-          hint: "In an interview, always follow this answer with the reason a discount might be deserved.",
-        },
-        {
-          id: "val-b3-q7",
-          kind: "choice",
-          concepts: ["val-multiples"],
-          difficulty: "advanced",
-          prompt: "Which multiple is most relevant for unprofitable companies?",
-          options: [
-            { id: "a", text: "P/E", rebuttal: "Negative earnings make the multiple meaningless." },
-            { id: "b", text: "EV/EBITDA" },
-            { id: "c", text: "EV/Sales" },
-            { id: "d", text: "P/B" },
-          ],
-          answerId: "c",
-          explanation:
-            "Unprofitable companies have negative or no earnings, making P/E and EV/EBITDA unusable. EV/Sales works because revenue exists even without profitability. Also called EV/Revenue.",
-        },
-        {
-          id: "val-b3-q8",
-          kind: "choice",
-          concepts: ["val-multiples"],
-          difficulty: "advanced",
-          prompt: "Which is most affected by differences in capital structure?",
-          options: [
-            { id: "a", text: "EV/EBITDA" },
-            { id: "b", text: "EV/EBIT" },
-            { id: "c", text: "P/E" },
-            { id: "d", text: "EV/Sales" },
-          ],
-          answerId: "c",
-          explanation:
-            "P/E uses Net Income (post-interest), so it's heavily affected by leverage. High debt → high interest expense → lower Net Income → different P/E. EV multiples are capital structure-neutral.",
-        },
-        {
-          id: "val-b3-q9",
-          kind: "choice",
-          concepts: ["val-ebitda"],
-          difficulty: "advanced",
-          prompt: "Which metric reflects operating profitability before non-cash charges?",
-          options: [
-            { id: "a", text: "EBITDA" },
-            { id: "b", text: "EBIT", rebuttal: "EBIT is after depreciation and amortization, which are the non-cash charges in question." },
-            { id: "c", text: "Net Income" },
-            { id: "d", text: "Free Cash Flow" },
-          ],
-          answerId: "a",
-          explanation:
-            "EBITDA = Earnings Before Interest, Taxes, Depreciation, Amortization. It shows operating profitability before non-cash charges (D&A) and financing/tax effects.",
-        },
-        {
-          id: "val-b3-q10",
-          kind: "choice",
-          concepts: ["val-multiples", "val-comps"],
-          difficulty: "advanced",
-          prompt:
-            "If two firms have identical EV/EBITDA but different growth rates, which likely trades at a higher P/E?",
-          options: [
-            { id: "a", text: "The higher-growth firm" },
-            { id: "b", text: "The lower-growth firm" },
-            { id: "c", text: "Both equal" },
-            { id: "d", text: "Not enough data" },
-          ],
-          answerId: "a",
-          explanation:
-            "Higher growth → higher future earnings → higher equity value → higher P/E. Even with same EV/EBITDA, the higher-growth firm commands a premium P/E because investors value earnings growth.",
-        },
-      ],
-    },
-
-    /* ------------------------------------------------------------ level 4 */
-    {
-      id: "val-b4",
-      moduleId: "valuation",
-      index: 4,
-      title: "Valuation Math Under Pressure",
-      summary: "Multi-step bridges and implied multiples, done in your head.",
-      difficulty: "interview",
-      questions: [
-        {
-          id: "val-b4-q1",
-          kind: "numeric",
-          concepts: ["val-ev-eq"],
-          difficulty: "interview",
-          context:
-            "EV is $600M, debt is $200M, cash is $50M and minority interest is $25M.",
-          prompt: "What is equity value, in millions?",
-          answer: 425,
-          unit: "$M",
-          format: "$ in millions",
-          explanation:
-            "Equity Value = EV - Debt + Cash - Minority Interest = $600M - $200M + $50M - $25M = $425M.",
-          hint: "Everything you added to get to EV comes back out, minority interest included.",
-        },
-        {
-          id: "val-b4-q2",
-          kind: "numeric",
-          concepts: ["val-ev-eq"],
-          difficulty: "interview",
-          context:
-            "A company's market cap is $500M with $100M debt and $50M cash. It acquires a $100M target with 50% cash and 50% new debt.",
-          prompt: "What is the new enterprise value, in millions?",
-          answer: 700,
-          unit: "$M",
-          format: "$ in millions",
-          explanation:
-            "Initial EV = $500M + $100M - $50M = $550M. Add target EV: +$100M. Use $50M cash (reduces cash by $50M, increases EV by $50M net). Add $50M new debt (+$50M to EV). New EV = $550M + $100M + $50M = $700M.",
-        },
-        {
-          id: "val-b4-q3",
-          kind: "choice",
-          concepts: ["val-multiples", "val-ev-eq"],
-          difficulty: "interview",
-          prompt:
-            "If you increase a company's cash balance while keeping everything else constant, what happens to P/E?",
-          options: [
-            { id: "a", text: "Increases" },
-            { id: "b", text: "Decreases" },
-            { id: "c", text: "No change" },
-            { id: "d", text: "Depends on dividends" },
-          ],
-          answerId: "c",
-          explanation:
-            "P/E = Price / EPS. If cash increases without operational change, neither Net Income nor share price should fundamentally change (cash is non-operating). P/E theoretically remains unchanged. Note: in practice, the market may revalue the company.",
-        },
-        {
-          id: "val-b4-q4",
-          kind: "choice",
-          concepts: ["dcf-wacc"],
-          difficulty: "interview",
-          prompt: "In a DCF, what does WACC represent?",
-          options: [
-            {
-              id: "a",
-              text: "Weighted average cost of equity and debt for all investors",
-            },
-            { id: "b", text: "Required return to equity holders", rebuttal: "That is the cost of equity, one input into WACC." },
-            { id: "c", text: "Cost of debt only" },
-            { id: "d", text: "Tax rate × cost of capital" },
-          ],
-          answerId: "a",
-          explanation:
-            "WACC (Weighted Average Cost of Capital) = (E/V) × Cost of Equity + (D/V) × After-tax Cost of Debt. It's the blended cost of capital representing all investors' required returns.",
-        },
-        {
-          id: "val-b4-q5",
-          kind: "choice",
-          concepts: ["dcf-wacc", "dcf-discounting"],
-          difficulty: "interview",
-          prompt: "If WACC decreases while free cash flow stays constant, what happens to enterprise value?",
-          options: [
-            { id: "a", text: "Increases" },
-            { id: "b", text: "Decreases", rebuttal: "A smaller denominator makes each discounted cash flow larger, not smaller." },
-            { id: "c", text: "No change" },
-            { id: "d", text: "Becomes negative" },
-          ],
-          answerId: "a",
-          explanation:
-            "Lower discount rate (WACC) increases the present value of future cash flows. DCF formula: EV = Σ(FCF / (1+WACC)^t). Lower WACC in denominator → higher EV.",
-        },
-        {
-          id: "val-b4-q6",
-          kind: "choice",
-          concepts: ["val-methodologies"],
-          difficulty: "interview",
-          prompt: "Which valuation method would you trust least in a cyclical industry?",
-          options: [
-            { id: "a", text: "DCF" },
-            { id: "b", text: "Public Comps" },
-            { id: "c", text: "Precedent Transactions" },
-            { id: "d", text: "EV/Sales" },
-          ],
-          answerId: "a",
-          explanation:
-            "DCF requires long-term cash flow projections, which are highly unreliable in cyclical industries where earnings swing dramatically. Hard to forecast normalized performance. Comps and precedents provide market-based reality checks.",
-          hint: "The theoretically best method is not always the most defensible one.",
-        },
-        {
-          id: "val-b4-q7",
-          kind: "numeric",
-          concepts: ["val-multiples", "val-ev-eq"],
-          difficulty: "interview",
-          context:
-            "EV/EBITDA is 10x, net debt is $100M, net income is $30M and EBITDA is $50M.",
-          prompt: "What is the implied P/E multiple?",
-          answer: 13.3,
-          tolerance: 0.1,
-          unit: "x",
-          format: "Enter a multiple, e.g. 8",
-          explanation:
-            "EV = 10 × $50M = $500M. Equity Value = EV - Net Debt = $500M - $100M = $400M. P/E = $400M / $30M = 13.33x ≈ 13.3x.",
-          hint: "Multiple to EV, EV across the bridge to equity, equity over net income.",
-        },
-        {
-          id: "val-b4-q8",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "interview",
-          prompt: "When would EV approximately equal equity value?",
-          options: [
-            { id: "a", text: "When the company has no debt and no cash" },
-            { id: "b", text: "When the company is unprofitable" },
-            { id: "c", text: "When its EBITDA = Net Income" },
-            { id: "d", text: "When WACC = ROIC" },
-          ],
-          answerId: "a",
-          explanation:
-            "EV = Equity Value + Debt - Cash. If Debt = 0 and Cash = 0, then EV = Equity Value. This occurs when a company is all-equity financed with no excess cash.",
-        },
-        {
-          id: "val-b4-q9",
-          kind: "choice",
-          concepts: ["val-multiples"],
-          difficulty: "interview",
-          prompt: "Which is a sign of overleveraging in a valuation context?",
-          options: [
-            { id: "a", text: "EV/EBITDA > P/E" },
-            { id: "b", text: "EV/EBITDA < P/E" },
-            { id: "c", text: "P/E increasing faster than EV/EBITDA" },
-            { id: "d", text: "EV decreases when debt rises" },
-          ],
-          answerId: "a",
-          explanation:
-            "When EV/EBITDA > P/E, it suggests high debt burden. EV includes debt, making the EV multiple higher. This indicates significant leverage that's weighing on equity value and P/E.",
-        },
-        {
-          id: "val-b4-q10",
-          kind: "numeric",
-          concepts: ["val-multiples", "val-ev-eq"],
-          difficulty: "interview",
-          context:
-            "Net income is $60M, EBITDA is $100M, debt is $200M, cash is $20M and P/E is 12x.",
-          prompt: "What is EV/EBITDA?",
-          answer: 9,
-          unit: "x",
-          format: "Enter a multiple, e.g. 8",
-          explanation:
-            "Market Cap = P/E × NI = 12 × $60M = $720M. EV = $720M + $200M - $20M = $900M. EV/EBITDA = $900M / $100M = 9x.",
-          hint: "Start from the equity side and walk the bridge the other way.",
-        },
-      ],
-    },
-
-    {
-      id: "val-1",
-      moduleId: "valuation",
-      index: 5,
-      title: "Enterprise Value & Equity Value",
-      summary: "The bridge, in both directions, without hesitating.",
-      difficulty: "fundamentals",
-      questions: [
-        {
-          id: "val-1-q1",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "fundamentals",
-          prompt: "What does enterprise value represent?",
-          options: [
-            {
-              id: "a",
-              text: "The value of the core operating business, available to all capital providers",
-            },
-            {
-              id: "b",
-              text: "The market value of the company's shares",
-              rebuttal:
-                "That is equity value, market cap. Enterprise value sits above the capital structure and belongs to debt and equity holders together.",
-            },
-            {
-              id: "c",
-              text: "The total book value of assets on the balance sheet",
-              rebuttal:
-                "Book value is historical cost accounting. Enterprise value is a market-based measure of the operating business.",
-            },
-          ],
-          answerId: "a",
-          explanation:
-            "Enterprise value is the value of the core operations, independent of how they are financed. That capital-structure neutrality is why it pairs with pre-interest metrics like EBITDA and EBIT, while equity value pairs with post-interest metrics like net income and EPS.",
-        },
-        {
-          id: "val-1-q2",
-          kind: "numeric",
-          concepts: ["val-ev-eq"],
-          difficulty: "fundamentals",
-          context:
-            "Share price $40. Diluted shares 50 million. Total debt $600m. Cash $150m. Preferred stock $50m. Noncontrolling interest $25m.",
-          prompt: "What is enterprise value, in millions?",
-          answer: 2525,
-          unit: "$m",
-          explanation:
-            "Equity value = 40 × 50 = 2,000. Enterprise value = 2,000 + 600 debt + 50 preferred + 25 NCI − 150 cash = 2,525. Preferred and noncontrolling interest are added because they are claims on the operating business held by someone other than common shareholders.",
-          hint: "Start at equity value, add every non-common claim, subtract non-operating assets.",
-        },
-        {
-          id: "val-1-q3",
-          kind: "multi",
-          concepts: ["val-ev-eq", "val-multiples"],
-          difficulty: "core",
-          prompt: "Which multiples are internally consistent?",
-          options: [
-            { id: "a", text: "EV / EBITDA" },
-            { id: "b", text: "EV / Revenue" },
-            { id: "c", text: "P / E" },
-            {
-              id: "d",
-              text: "EV / Net income",
-              rebuttal:
-                "Net income is after interest, so it belongs only to equity holders. Pairing it with enterprise value mismatches the numerator and denominator.",
-            },
-            {
-              id: "e",
-              text: "Equity value / EBITDA",
-              rebuttal:
-                "EBITDA is available to all capital providers, so it must be paired with enterprise value.",
-            },
-          ],
-          answerIds: ["a", "b", "c"],
-          explanation:
-            "The rule: if the denominator is available to all capital providers (revenue, EBITDA, EBIT, unlevered free cash flow), the numerator must be enterprise value. If the denominator is after interest (net income, EPS, levered free cash flow), the numerator must be equity value.",
-        },
-        {
-          id: "val-1-q4",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "core",
-          prompt:
-            "A company issues $200 of new debt and holds the proceeds in cash. What happens to enterprise value?",
-          options: [
-            {
-              id: "a",
-              text: "No change, debt rises $200 and cash rises $200, and they offset in the bridge",
-            },
-            {
-              id: "b",
-              text: "It rises by $200 because total debt increased",
-              rebuttal:
-                "You added the debt but forgot the cash. The proceeds are sitting on the balance sheet as a non-operating asset and get subtracted right back out.",
-            },
-            {
-              id: "c",
-              text: "It falls by $200 because cash is subtracted",
-              rebuttal:
-                "You subtracted the cash but forgot the debt that created it. Both legs of the transaction belong in the bridge.",
-            },
-          ],
-          answerId: "a",
-          explanation:
-            "Enterprise value measures the operating business, and raising debt does not change what the operations are worth. In theory equity value is also unchanged. This is exactly why enterprise value is the right measure when comparing companies with different capital structures.",
-        },
-        {
-          id: "val-1-q5",
-          kind: "numeric",
-          concepts: ["val-diluted"],
-          difficulty: "core",
-          context:
-            "20 million basic shares. Share price $50. 2 million options outstanding with a $25 strike. Use the treasury stock method.",
-          prompt: "What is the diluted share count, in millions?",
-          answer: 21,
-          unit: "m shares",
-          explanation:
-            "Options are in the money, so all 2m are exercised for proceeds of 2 × 25 = $50m. The company repurchases 50 / 50 = 1m shares at the market price. Net new shares = 2 − 1 = 1m, so diluted shares = 21m. The shortcut: net new shares = options × (price − strike) / price = 2 × 25/50 = 1m.",
-          hint: "Exercise proceeds are used to buy back stock at the market price.",
-        },
-      ],
-    },
-    {
-      id: "val-2",
-      moduleId: "valuation",
-      index: 6,
-      title: "Comparable Companies",
-      summary: "Building a peer set and defending why a company trades at a discount.",
-      difficulty: "core",
-      questions: [
-        {
-          id: "val-2-q1",
-          kind: "multi",
-          concepts: ["val-comps"],
-          difficulty: "core",
-          prompt: "What actually makes two companies comparable?",
-          options: [
-            { id: "a", text: "Similar industry and business model" },
-            { id: "b", text: "Similar growth profile" },
-            { id: "c", text: "Similar margins and returns on capital" },
-            { id: "d", text: "Similar size and geographic exposure" },
-            {
-              id: "e",
-              text: "Similar capital structure",
-              rebuttal:
-                "Capital structure is exactly what enterprise value multiples neutralize. It is why you can compare a levered and an unlevered peer on EV/EBITDA.",
-            },
-          ],
-          answerIds: ["a", "b", "c", "d"],
-          explanation:
-            "Comparability is about the economics of the business: what it sells, how fast it grows, how profitable it is, and where it operates. Capital structure is deliberately excluded because enterprise value multiples already strip it out, that is the entire design of the metric.",
-        },
-        {
-          id: "val-2-q2",
-          kind: "choice",
-          concepts: ["val-comps", "val-precedents"],
-          difficulty: "core",
-          prompt:
-            "Why do precedent transaction multiples usually come in higher than trading comparables?",
-          options: [
-            {
-              id: "a",
-              text: "Acquirers pay a control premium and can underwrite synergies a public shareholder cannot",
-            },
-            {
-              id: "b",
-              text: "Precedent transactions use enterprise value while comps use equity value",
-              rebuttal:
-                "Both methodologies use the same enterprise value construct. The gap is economic, not mechanical.",
-            },
-            {
-              id: "c",
-              text: "Transactions are always struck at the peak of the market",
-              rebuttal:
-                "Precedents span cycles and stale multiples are a real weakness of the method, but the systematic premium comes from control and synergies.",
-            },
-          ],
-          answerId: "a",
-          explanation:
-            "A buyer acquiring 100% gets control, the ability to change management, capital structure, and strategy, and can pay away part of the synergies to win the deal. Typical control premiums run 20-40%. The flip side is that precedents are backward-looking and reflect the financing conditions of their moment.",
-        },
-        {
-          id: "val-2-q3",
-          kind: "choice",
-          concepts: ["val-comps", "val-multiples"],
-          difficulty: "advanced",
-          prompt:
-            "Your target trades at 7x EV/EBITDA while the peer median is 10x. What is the strongest first move?",
-          options: [
-            {
-              id: "a",
-              text: "Diagnose the discount, check growth, margins, customer concentration, and leverage before assuming it is cheap",
-            },
-            {
-              id: "b",
-              text: "Conclude the stock is undervalued and apply the 10x median",
-              rebuttal:
-                "Markets usually discount companies for reasons. Applying the median without diagnosing the gap is how juniors produce indefensible valuations.",
-            },
-            {
-              id: "c",
-              text: "Drop the company from the comp set because it is an outlier",
-              rebuttal:
-                "The target is the thing you are valuing. You cannot remove it from its own analysis.",
-            },
-          ],
-          answerId: "a",
-          explanation:
-            "A persistent discount is information. Slower growth, weaker margins, concentrated customers, governance issues, or a levered balance sheet all justify a lower multiple. The credible answer names the driver and then either applies a justified discount to the median or argues the discount is unwarranted with evidence.",
-        },
-        {
-          id: "val-2-q4",
-          kind: "choice",
-          concepts: ["val-multiples"],
-          difficulty: "advanced",
-          prompt:
-            "When would you use EV/Revenue instead of EV/EBITDA?",
-          options: [
-            {
-              id: "a",
-              text: "When EBITDA is negative or near zero, as with early-stage or high-growth companies",
-            },
-            {
-              id: "b",
-              text: "When the company is highly levered",
-              rebuttal:
-                "Leverage is already handled by using enterprise value in the numerator. It does not push you toward the revenue line.",
-            },
-            {
-              id: "c",
-              text: "When the company has heavy depreciation",
-              rebuttal:
-                "Heavy depreciation is an argument for EBITDA over EBIT or net income, not for abandoning EBITDA.",
-            },
-          ],
-          answerId: "a",
-          explanation:
-            "Revenue multiples are a fallback for when the profit line is not yet meaningful. The cost is real: revenue says nothing about profitability, so a revenue multiple implicitly assumes the company will converge to peer margins. Always pair it with a margin discussion.",
-        },
-      ],
-    },
-    {
-      id: "val-3",
-      moduleId: "valuation",
-      index: 7,
-      title: "Choosing a Methodology",
-      summary: "The football field, the ranges, and why they differ.",
-      difficulty: "advanced",
-      questions: [
-        {
-          id: "val-3-q1",
-          kind: "order",
-          concepts: ["val-methodologies"],
-          difficulty: "advanced",
-          prompt:
-            "Order these methodologies from LOWEST to HIGHEST typical implied value.",
-          steps: [
-            { id: "s1", text: "Comparable companies (public market, minority stake)" },
-            { id: "s2", text: "Discounted cash flow (intrinsic, no control premium)" },
-            { id: "s3", text: "Precedent transactions (control premium included)" },
-            { id: "s4", text: "Precedent transactions with full synergies credited to the seller" },
-          ],
-          explanation:
-            "The ordering is a rule of thumb, not a law, and a good candidate says so. Comps reflect minority stakes with no control. DCFs often land somewhat higher because analysts are optimistic about the long run. Precedents carry a control premium, and a strategic buyer paying away synergies sets the ceiling. An LBO analysis typically marks the floor, since a sponsor needs a return threshold that a strategic does not.",
-        },
-        {
-          id: "val-3-q2",
-          kind: "choice",
-          concepts: ["val-methodologies"],
-          difficulty: "advanced",
-          prompt:
-            "Which methodology is generally considered the most theoretically sound, and what is its practical weakness?",
-          options: [
-            {
-              id: "a",
-              text: "DCF, it values cash flows directly, but it is extremely sensitive to terminal value and discount rate assumptions",
-            },
-            {
-              id: "b",
-              text: "Comparable companies, the market sets the price, but peer sets are never perfect",
-              rebuttal:
-                "Comps are the most defensible in practice precisely because they are market-based, but they are relative valuation. They tell you what the market pays, not what the business is worth.",
-            },
-            {
-              id: "c",
-              text: "Precedent transactions, actual deals are real evidence, but the data is stale",
-              rebuttal:
-                "Real prices are compelling evidence, yet precedents are relative valuation with the added noise of deal-specific circumstances.",
-            },
-          ],
-          answerId: "a",
-          explanation:
-            "A DCF is the only method that values a business from its own cash flows rather than by reference to others. That intrinsic quality is its strength and its vulnerability: 60-80% of the value typically sits in terminal value, so the answer moves substantially with assumptions you cannot verify. The professional posture is to run a DCF for insight and triangulate with comps for defensibility.",
-        },
-        {
-          id: "val-3-q3",
-          kind: "choice",
-          concepts: ["val-methodologies", "val-multiples"],
-          difficulty: "interview",
-          prompt:
-            "Two identical companies have identical EBITDA. One owns its factories, one leases them. Which trades at a higher EV/EBITDA multiple, and why?",
-          options: [
-            {
-              id: "a",
-              text: "The owner, because leasing pushes rent expense into EBITDA and reduces the denominator, mechanically raising the multiple for the lessee",
-            },
-            {
-              id: "b",
-              text: "The lessee, because it has fewer assets and higher returns on capital",
-              rebuttal:
-                "Asset-light businesses often do earn higher multiples, but the question stipulates identical EBITDA, which forces you to reason about the mechanics rather than the narrative.",
-            },
-            {
-              id: "c",
-              text: "Neither, EV/EBITDA is capital structure neutral so they must match",
-              rebuttal:
-                "EV/EBITDA neutralizes debt versus equity financing. It does not neutralize the operating-versus-capital-lease decision, which moves the EBITDA line itself.",
-            },
-          ],
-          answerId: "a",
-          explanation:
-            "Careful reading matters here. If EBITDA is stated as identical, the lessee's rent is already deducted, so its true operating scale is larger than the owner's. Under the current standard, leases are capitalized onto the balance sheet, which is why the sophisticated answer is to check whether leases are inside debt in the enterprise value bridge and to compare on EBITDAR when they are not.",
-        },
-      ],
-    },
-    {
-      id: "val-4",
-      moduleId: "valuation",
-      index: 8,
-      title: "Interview Drills: Valuation",
-      summary: "The curveballs, negative equity value, cash-rich companies, multiple expansion.",
-      difficulty: "interview",
-      questions: [
-        {
-          id: "val-4-q1",
-          kind: "choice",
-          concepts: ["val-ev-eq"],
-          difficulty: "interview",
-          prompt: "Can enterprise value be negative? What would that mean?",
-          options: [
-            {
-              id: "a",
-              text: "Yes, when net cash exceeds equity value, which implies the market values the operating business below zero",
-            },
-            {
-              id: "b",
-              text: "No, enterprise value is bounded at zero because a business cannot be worth less than nothing",
-              rebuttal:
-                "It happens in practice. Distressed companies sitting on cash while burning it have traded at negative enterprise value.",
-            },
-            {
-              id: "c",
-              text: "Only for companies with no debt",
-              rebuttal:
-                "Debt is not the constraint. What matters is whether cash exceeds market cap plus debt.",
-            },
-          ],
-          answerId: "a",
-          explanation:
-            "Negative enterprise value means investors expect the operations to consume the cash pile. It shows up in busted biotechs and post-crash tech names. Equity value, by contrast, cannot go below zero because shareholders have limited liability.",
-        },
-        {
-          id: "val-4-q2",
-          kind: "impact",
-          concepts: ["val-ev-eq"],
-          difficulty: "interview",
-          context:
-            "A company with $500m equity value and $100m of cash pays a $50m cash dividend. Assume the shares fall by exactly the dividend.",
-          prompt: "What happens to each measure, in millions?",
-          unit: "$m",
-          lines: [
-            { id: "eq", label: "Equity value", answer: -50 },
-            { id: "ev", label: "Enterprise value", answer: 0 },
-          ],
-          explanation:
-            "Equity value falls by the dividend because the shares drop. Enterprise value is unchanged: equity fell 50 and cash fell 50, and since cash is subtracted in the bridge, the two effects cancel. The operating business is worth the same the day after the dividend as the day before, the shareholders simply moved cash from one pocket to another.",
-        },
-        {
-          id: "val-4-q3",
-          kind: "numeric",
-          concepts: ["val-multiples"],
-          difficulty: "interview",
-          context:
-            "A company is bought at 8.0x EV/EBITDA on $150m of EBITDA. The buyer grows EBITDA to $210m over five years and exits at 9.0x. Net debt at entry was $600m and at exit is $300m.",
-          prompt: "What is the equity value at exit, in millions?",
-          answer: 1590,
-          unit: "$m",
-          explanation:
-            "Exit enterprise value = 210 × 9.0 = 1,890. Equity value = 1,890 − 300 net debt = 1,590. For contrast, entry equity value was 150 × 8.0 − 600 = 600. That three-part decomposition, EBITDA growth, multiple expansion, and debt paydown, is the whole story of a sponsor's return.",
-          hint: "Build enterprise value first, then bridge down to equity.",
-        },
-        {
-          id: "val-4-q4",
-          kind: "choice",
-          concepts: ["val-multiples", "val-methodologies"],
-          difficulty: "interview",
-          prompt:
-            "Company A and Company B are identical except A grows EBITDA at 15% and B at 5%. A trades at 12x and B at 8x. Is A more expensive?",
-          options: [
-            {
-              id: "a",
-              text: "Not necessarily, on forward multiples the gap narrows, and growth justifies a higher multiple if returns on capital exceed the cost of capital",
-            },
-            {
-              id: "b",
-              text: "Yes, 12x is a higher price than 8x for the same business",
-              rebuttal:
-                "They are not the same business. Identical current EBITDA with different growth means different future cash flows, and valuation is about the future.",
-            },
-            {
-              id: "c",
-              text: "No, faster growth always makes a company cheaper",
-              rebuttal:
-                "Growth only creates value when incremental returns exceed the cost of capital. Growth funded at destructive returns makes a company worse, not cheaper.",
-            },
-          ],
-          answerId: "a",
-          explanation:
-            "Multiples are shorthand for a DCF. Higher growth mathematically supports a higher multiple, so the correct comparison is growth-adjusted, which is what a forward multiple partially achieves. The nuance that impresses: growth is only worth paying for when returns on incremental capital exceed the cost of that capital.",
-        },
-      ],
-    },
+    level("val-b1", 1, "The Value Map", "Separate enterprise value from equity value and run the bridge in both directions.", "fundamentals", [
+      c(ev, "fundamentals", "Whose claims are represented by enterprise value?", [["All providers of capital to the operating business"], ["Common shareholders only", "Common shareholders own equity value, which excludes senior capital claims."], ["Customers and suppliers only", "Trading counterparties support operations but do not define enterprise value ownership."]], 0, "Enterprise value measures the core business for debt, preferred, minority, and common capital providers before allocating value among their claims."),
+      c(ev, "fundamentals", "What does equity value isolate in a valuation?", [["The value of operations before financing", "Value before financing belongs to enterprise value, not common equity alone."], ["The residual value attributable to common shareholders"], ["The accounting cost of total assets", "Historical asset cost is a book measure and does not isolate market equity value."]], 1, "Equity value is the residual market value for common shareholders after debt-like claims are recognized and non-operating assets are returned."),
+      n([...ev, ...diluted], "core", "What is diluted equity value, in millions?", 600, "$M", "Multiply $12.50 by 48 million diluted shares. The resulting $600 million is the market value attributable to common equity holders.", "The company trades at $12.50 per share and has 48 million diluted shares."),
+      m(ev, "core", "Which items are normally added to equity value when calculating enterprise value?", [["Interest-bearing debt"], ["Preferred stock"], ["Noncontrolling interest"], ["Accounts payable", "Accounts payable is an operating liability already reflected in the operating metrics."]], [0, 1, 2], "Debt, preferred stock, and noncontrolling interest are financing or ownership claims added in the bridge. Ordinary operating liabilities remain in operations."),
+      n(ev, "core", "What is enterprise value, in millions?", 760, "$M", "Start with $600 million, add $180 million, $40 million, and $30 million, then subtract $70 million and $20 million to reach $760 million.", "Equity value is $600 million, debt $180 million, preferred stock $40 million, noncontrolling interest $30 million, cash $70 million, and a non-operating investment $20 million."),
+      c(ev, "core", "Why might an analyst subtract only excess cash rather than every dollar of cash?", [["Cash below the threshold belongs to lenders", "Required operating cash does not automatically become a lender-owned asset."], ["Some cash may be required to run the business"], ["Enterprise value must equal total assets", "Enterprise value is a market value concept and need not equal accounting assets."]], 1, "Cash needed for payroll, inventory, and ordinary liquidity supports operations. Subtracting it all can understate the value assigned to those operations."),
+      n(ev, "core", "What is implied equity value, in millions?", 720, "$M", "Reverse the bridge by subtracting debt, preferred stock, and noncontrolling interest, then adding cash. $920 minus $265 plus $65 equals $720 million.", "Enterprise value is $920 million, debt $210 million, preferred stock $30 million, noncontrolling interest $25 million, and cash $65 million."),
+      o([...ev, ...diluted], "core", "Order the steps for converting enterprise value into an implied share price.", ["Subtract debt-like and non-common claims", "Add cash and other non-operating assets", "Calculate implied common equity value", "Divide by diluted shares outstanding"], "The bridge first allocates operating value to common equity. Only after reaching common equity value can diluted shares produce a per-share result."),
+      m(ev, "advanced", "Which transactions are enterprise-value neutral at the instant they occur, before fees or operating effects?", [["Issuing debt and retaining the proceeds as cash"], ["Issuing common stock and retaining the proceeds as cash"], ["Paying a cash dividend", "A dividend reduces cash without reducing a debt-like claim, so enterprise value rises if equity value is held constant."], ["Buying an operating asset above book value", "An operating acquisition changes the assets and earnings represented by enterprise value."]], [0, 1], "Fresh debt is offset by fresh cash, while fresh equity is also offset by fresh cash. Each paired bridge movement leaves operations unchanged initially."),
+      n(ev, "advanced", "What is enterprise value immediately after the borrowing, in millions?", 820, "$M", "After borrowing, debt is $250 million and cash is $150 million. Equity value plus debt minus cash remains $820 million because the financing offsets.", "Equity value is $720 million, debt $150 million, and cash $50 million. The company borrows $100 million and retains the proceeds."),
+    ]),
+    level("val-b2", 2, "Diluted Ownership", "Build diluted share count across options, awards, and convertible securities.", "fundamentals", [
+      c(diluted, "fundamentals", "Why does valuation use diluted rather than basic shares?", [["Potential equity claims can reduce value per common share"], ["Basic shares exclude all public investors", "Basic shares include current common investors but omit certain potential shares."], ["Diluted shares convert enterprise value into revenue", "Share count converts equity value into per-share value, not enterprise value into revenue."]], 0, "Options, awards, and convertibles may create additional common claims. Including them prevents the implied share price from overstating each holder's ownership."),
+      n([...diluted, ...ev], "fundamentals", "What is basic equity value, in millions?", 1116, "$M", "Basic equity value equals 62 million shares multiplied by $18 per share, producing a market capitalization of $1,116 million.", "Basic shares are 62 million and the current share price is $18."),
+      c(diluted, "core", "What assumption drives the treasury stock method for in-the-money options?", [["Options are cancelled without payment", "Cancellation would create no exercise proceeds and does not model potential dilution."], ["Options are exercised and proceeds repurchase shares at market price"], ["Exercise proceeds repay all company debt", "The treasury stock method assumes share repurchases, not mandatory debt repayment."]], 1, "The method adds shares issued on exercise and subtracts shares hypothetically repurchased with exercise proceeds, leaving only incremental dilution."),
+      n(diluted, "core", "How many incremental shares result, in millions?", 12, "M shares", "Exercise creates 20 million shares and $160 million of proceeds. Repurchasing 8 million shares at $20 leaves 12 million incremental shares.", "There are 20 million options with an $8 strike and a $20 share price."),
+      n(diluted, "core", "What share count results after including the awards, in millions?", 77.5, "M shares", "Restricted units have no exercise proceeds in this simplified case, so all 3.5 million awards are added to 74 million basic shares.", "The company has 74 million basic shares and 3.5 million restricted units expected to vest."),
+      m(diluted, "core", "Which securities can increase diluted shares?", [["In-the-money employee options"], ["Restricted units expected to vest"], ["Convertible notes under the if-converted method"], ["Deeply out-of-the-money options", "Options with strikes well above market price are generally anti-dilutive at the measurement date."]], [0, 1, 2], "Potential securities enter diluted shares when conversion or exercise creates incremental common claims. Anti-dilutive instruments are excluded at the current price."),
+      n(diluted, "core", "How many shares would conversion create, in millions?", 4, "M shares", "Divide $120 million of principal by the $30 conversion price. The if-converted share count is 4 million shares.", "Convertible notes have $120 million of principal and convert at $30 per share."),
+      o(diluted, "core", "Order the steps for building fully diluted shares.", ["Begin with current basic shares", "Calculate incremental option dilution", "Add dilutive restricted awards", "Evaluate convertible securities"], "Starting with basic shares creates a clean base. Each potential equity class is then tested and added only to the extent it is dilutive."),
+      n(diluted, "advanced", "What is the fully diluted share count, in millions?", 91, "M shares", "Options add 6 million shares because proceeds repurchase 4 million. Adding 80, 6, 2, and 3 produces 91 million diluted shares.", "Basic shares are 80 million, options are 10 million at a $12 strike and $30 market price, restricted units are 2 million, and if-converted shares are 3 million."),
+      n([...diluted, ...ev], "advanced", "What is implied value per diluted share?", 15, "$ per share", "Divide $1,365 million of common equity value by 91 million diluted shares. The resulting implied share price is exactly $15.", "Common equity value is $1,365 million and fully diluted shares are 91 million."),
+    ]),
+    level("val-b3", 3, "Earnings That Travel", "Normalize EBITDA and distinguish sustainable performance from convenient add-backs.", "core", [
+      c(ebitda, "fundamentals", "What does EBITDA remove from operating profit?", [["Interest, taxes, depreciation, and amortization"], ["Revenue, payroll, and rent", "Revenue and ordinary operating costs remain central to EBITDA generation."], ["Capital expenditures and every working-capital movement", "EBITDA does not deduct those cash uses, which is precisely one limitation."]], 0, "EBITDA removes financing, taxes, depreciation, and amortization to create a pre-capital-spending operating earnings proxy for comparison."),
+      c(ebitda, "fundamentals", "Why is EBITDA not free cash flow?", [["EBITDA subtracts every capital expenditure", "EBITDA is calculated before capital expenditures and therefore ignores that cash use."], ["EBITDA omits capital spending, working capital, and cash taxes"], ["Free cash flow always exceeds EBITDA", "Capital needs and taxes often reduce cash flow, but the relationship is not mechanically fixed."]], 1, "Free cash flow goes beyond EBITDA by recognizing cash taxes and required reinvestment in fixed assets and working capital."),
+      n(ebitda, "core", "What is EBITDA, in millions?", 115, "$M", "Add $25 million of depreciation and amortization to $90 million of EBIT. EBITDA is therefore $115 million.", "EBIT is $90 million and depreciation and amortization is $25 million."),
+      m(ebitda, "core", "Which adjustments can be defensible when deriving normalized EBITDA?", [["A one-time facility closure charge"], ["Owner compensation above market replacement cost"], ["A settled litigation expense unrelated to ordinary operations"], ["Recurring sales salaries called strategic investment", "Recurring compensation supports ongoing revenue and should not disappear because management dislikes it."]], [0, 1, 2], "A sound adjustment removes a non-recurring or non-market item and is supported by evidence. Rebranding an ordinary recurring expense does not normalize earnings."),
+      n(ebitda, "core", "What is normalized EBITDA, in millions?", 99, "$M", "Add the $9 million closure cost and $6 million excess compensation to reported EBITDA. Normalized EBITDA becomes $99 million.", "Reported EBITDA is $84 million, with a $9 million one-time closure cost and $6 million of excess owner compensation."),
+      c(ebitda, "core", "How should projected synergies affect historical trading-comps EBITDA?", [["Include every management estimate as reported EBITDA", "Projected savings are not part of historical reported performance and require separate treatment."], ["Keep them separate unless a pro forma case is clearly labeled"], ["Convert them directly into diluted shares", "Operating synergies affect earnings and value, not the mechanical share-count calculation."]], 1, "Historical EBITDA should remain observable and comparable. A labeled pro forma case may show synergies with timing and credibility disclosed separately."),
+      n(ebitda, "core", "What is pro forma LTM EBITDA, in millions?", 138, "$M", "Add the missing nine months of acquired EBITDA, which equals $24 million minus $6 million. Pro forma LTM EBITDA is $138 million.", "Reported LTM EBITDA is $120 million and includes $6 million from three months of a business that generated $24 million for the full year."),
+      o(ebitda, "core", "Order the review of a proposed EBITDA adjustment.", ["Identify the expense and period", "Test whether it is genuinely non-recurring", "Verify the amount with evidence", "Apply treatment consistently across peers"], "Credible normalization starts with a defined item, tests recurrence, verifies evidence, and protects comparability through consistent treatment."),
+      m(ebitda, "advanced", "Which observations weaken confidence in adjusted EBITDA?", [["The same restructuring category appears for four years"], ["Add-backs grow while revenue remains flat"], ["The bridge cannot reconcile to audited operating income"], ["A documented casualty loss appears once", "A verified isolated casualty can be a legitimate non-recurring adjustment rather than a quality warning."]], [0, 1, 2], "Repeated exclusions, expanding adjustments without growth, and failure to reconcile suggest that the adjusted figure overstates sustainable operating performance."),
+      n([...ebitda, ...multiple], "advanced", "By how many turns does EV/EBITDA decline after the adjustment?", 2, "x", "The reported multiple is 10.0x and the adjusted multiple is 8.0x. Using the larger defensible denominator lowers the multiple by 2.0 turns.", "Enterprise value is $1,000 million, reported EBITDA $100 million, and defensible adjusted EBITDA $125 million."),
+    ]),
+    level("val-b4", 4, "Multiple Mechanics", "Match numerators and denominators, then interpret what a multiple actually prices.", "core", [
+      c(multiple, "fundamentals", "When is EV/Revenue especially useful initially?", [["When similar companies have negative or varying EBITDA margins"], ["When revenue is unavailable", "A revenue multiple cannot be calculated when the required denominator is unavailable."], ["When only book value explains operations", "Book value is a balance-sheet measure and does not substitute for revenue generation."]], 0, "Revenue remains observable before profitability emerges, so EV/Revenue can compare scale while requiring separate judgment about future margins."),
+      c([...multiple, ...ev], "fundamentals", "Which pairing is financially consistent?", [["Enterprise value divided by EBITDA"], ["Enterprise value divided by net income", "Enterprise value serves all capital providers while net income belongs after interest to equity holders."], ["Equity value divided by revenue", "Revenue is generated before financing claims, so enterprise value is the consistent numerator."]], 0, "Enterprise value pairs with pre-interest operating metrics. Equity value pairs with post-interest metrics such as net income or earnings per share."),
+      n(multiple, "core", "What is LTM EV/EBITDA?", 10, "x", "Divide $750 million of enterprise value by $75 million of LTM EBITDA. The company trades at 10.0x LTM EBITDA.", "Enterprise value is $750 million and LTM EBITDA is $75 million."),
+      n(multiple, "core", "What is the LTM price-to-earnings multiple?", 12.8, "x", "Divide the $32 share price by $2.50 of diluted earnings per share. The resulting price-to-earnings multiple is 12.8x.", "The stock trades at $32 and diluted earnings per share is $2.50."),
+      m(multiple, "core", "Which attributes can support a higher multiple, all else equal?", [["Faster durable growth"], ["Higher sustainable margins"], ["Stronger returns on incremental capital"], ["More leverage with unchanged operations", "Additional leverage reallocates risk but does not improve the underlying operating business."]], [0, 1, 2], "Growth, margins, and capital efficiency increase expected cash generation or reduce reinvestment needs. Financing alone does not create operating quality."),
+      c([...multiple, ...ebitda], "core", "Why can EV/EBIT be better for capital-intensive peers?", [["EBIT recognizes depreciation tied to asset consumption"], ["EBIT automatically equals free cash flow", "EBIT still excludes capital spending, working capital, and several cash tax effects."], ["EV/EBIT removes every accounting difference", "Depreciation policies can still differ, so the multiple does not eliminate all comparability issues."]], 0, "When assets wear out and require replacement, depreciation carries economic information. EBIT preserves that cost while EBITDA temporarily ignores it."),
+      n(multiple, "core", "What enterprise value is implied, in millions?", 836, "$M", "Multiply 9.5x by $88 million of NTM EBITDA. The selected forward multiple implies $836 million of enterprise value.", "Selected NTM EV/EBITDA is 9.5x and forecast NTM EBITDA is $88 million."),
+      o(multiple, "core", "Order the steps for applying a peer multiple.", ["Choose a consistent performance period", "Normalize the target operating metric", "Select a supported peer multiple", "Multiply the metric by the multiple"], "Period consistency and metric normalization come before multiple selection. Applying a peer statistic to an inconsistent denominator creates misleading value."),
+      n([...multiple, ...ebitda], "advanced", "What EV/Revenue multiple is equivalent?", 3, "x", "EV/Revenue equals EV/EBITDA multiplied by EBITDA margin. Multiplying 12.0x by the 25% margin produces 3.0x revenue.", "The company trades at 12.0x EV/EBITDA and has a 25% EBITDA margin."),
+      impact([...multiple, ...ebitda], "advanced", "Show the direction of each observed multiple.", [["EV/Revenue", 0], ["EV/EBITDA", -1], ["P/E before below-the-line changes", -1]], "EV/Revenue is unchanged because both inputs are fixed. More EBITDA lowers EV/EBITDA and generally lowers P/E if equity value is unchanged.", "Enterprise value and revenue remain fixed while EBITDA margin expands."),
+    ]),
+    level("val-b5", 5, "Public Market Evidence", "Select peers, calculate the trading range, and bridge it to implied share price.", "core", [
+      c(comps, "fundamentals", "What is the purpose of comparable-companies analysis?", [["Infer how investors price similar operating profiles"], ["Calculate exact intrinsic value", "Public trading evidence supplies a market reference range, not an exact intrinsic value."], ["Replace all company-specific forecasting", "Peer evidence still requires target forecasts and company-specific judgment."]], 0, "Trading comps observe current market pricing for relevant companies and transfer that evidence to the target after adjusting for differences."),
+      c(comps, "fundamentals", "Why is the median often emphasized in comps?", [["It always produces the highest value", "The median is the middle observation and can be below or above the mean."], ["It reduces the influence of extreme observations"], ["It removes the need to inspect peers", "A median can hide poor selection, so each company still requires review."]], 1, "The median is less sensitive than the mean to extreme multiples, but analysts must still understand why each observation differs."),
+      m(comps, "core", "Which factors belong in a peer-selection screen?", [["Business model and customer mix"], ["Growth and margin profile"], ["Geography and regulatory exposure"], ["Matching company initials", "Naming similarity has no economic connection to operations, growth, profitability, or risk."]], [0, 1, 2], "Good peers resemble the target in economic drivers, financial profile, and risk. No company matches perfectly, so selection requires documented tradeoffs."),
+      n([...comps, ...multiple], "core", "What is the median multiple?", 11, "x", "With five ordered observations, the third value is the median. The peer set therefore has an 11.0x median multiple.", "Peer EV/EBITDA multiples are 8.0x, 9.0x, 11.0x, 15.0x, and 20.0x."),
+      c(comps, "core", "A peer rose after announcing a sale process. What is the best treatment?", [["Keep it without comment", "A sale process can embed control expectations that distort ordinary unaffected trading evidence."], ["Show it, flag the event, and assess an unaffected price"], ["Replace market value with book equity", "Book equity does not correct event-driven market distortion or preserve trading comparability."]], 1, "Transparent analysis preserves the observation while identifying contamination. An unaffected price shows how the company traded before deal speculation."),
+      n([...comps, ...multiple], "core", "Applying the peer multiple to forward EBITDA, what enterprise value does the comparable companies analysis imply, in millions?", 840, "$M", "Multiply the selected 10.5x multiple by $80 million of target NTM EBITDA. Implied enterprise value is $840 million.", "The selected peer multiple is 10.5x and target NTM EBITDA is $80 million."),
+      o(comps, "core", "Order the public-comps workflow.", ["Select economically relevant peers", "Spread market values and normalized metrics", "Compare growth, margins, returns, and multiples", "Apply a supported range to the target"], "Selection precedes calculation, and calculation precedes interpretation. The final range should reflect peer statistics and target-specific positioning."),
+      n([...comps, ...ev], "core", "What common equity value is implied, in millions?", 745, "$M", "Subtract $130 million of debt and add $35 million of cash to $840 million of enterprise value. Implied equity value is $745 million.", "Trading comps imply $840 million of enterprise value, with $130 million of debt and $35 million of cash."),
+      m([...comps, ...methods], "advanced", "Which traits can justify a multiple below the peer median?", [["Slower expected growth"], ["Weaker recurring revenue and retention"], ["Greater customer concentration"], ["A lower nominal share price", "Nominal share price says nothing about enterprise value, growth, profitability, or operating risk."]], [0, 1, 2], "A discount should connect to weaker cash-flow prospects or greater risk. Nominal price differences are not economic evidence for valuation positioning."),
+      n([...comps, ...diluted, ...ev], "advanced", "What is the implied share price?", 14.9, "$ per share", "Divide $745 million of common equity value by 50 million diluted shares. The comparable-companies analysis implies $14.90 per share.", "Implied equity value is $745 million and diluted shares are 50 million."),
+    ]),
+    level("val-b6", 6, "Control Market Evidence", "Use transactions without confusing paid premiums, buyer synergies, and standalone value.", "advanced", [
+      c(precedents, "core", "Why do precedents often exceed trading comps?", [["Acquirers may pay for control and expected synergies"], ["Transaction values exclude all debt", "Precedent enterprise values normally include assumed debt and other relevant claims."], ["Transactions never involve bidding", "Competitive tension is one reason an acquisition premium can become larger."]], 0, "A buyer obtains control and may realize strategic benefits unavailable to passive shareholders, so consideration can exceed unaffected trading value."),
+      c(precedents, "core", "Why does transaction date matter?", [["Financing conditions and sector expectations change"], ["Multiples expire after twelve months", "There is no automatic expiration date; relevance declines based on changed conditions."], ["Only announcement dates determine revenue", "Revenue comes from the target's financial period, not from a calendar label alone."]], 0, "Interest rates, risk appetite, strategic priorities, and industry outlook affect what buyers can pay. Stale deals may reflect another valuation regime."),
+      n(precedents, "core", "What control premium was offered?", 20, "%", "The $9 increase divided by the $45 unaffected price equals 20%. The calculation measures premium relative to the unaffected base.", "The unaffected price was $45 and the announced offer was $54."),
+      m(precedents, "core", "Which factors improve precedent relevance?", [["Similar business and margin profile"], ["Comparable deal size and buyer rationale"], ["Similar market conditions"], ["Undisclosed consideration and no usable data", "Without reliable consideration or operating metrics, the transaction cannot produce a defensible multiple."]], [0, 1, 2], "Useful precedents align on economics, scale, rationale, and market setting while disclosing enough information to calculate consistent transaction multiples."),
+      n([...precedents, ...multiple], "core", "Applying the precedent multiple to trailing EBITDA, what enterprise value do the precedent transactions imply, in millions?", 770, "$M", "Multiply 11.0x by $70 million of target LTM EBITDA. The precedent analysis implies $770 million of enterprise value.", "The selected precedent multiple is 11.0x and target LTM EBITDA is $70 million."),
+      c(precedents, "core", "How should buyer-specific synergies affect precedent interpretation?", [["Treat the full premium as standalone value", "A premium can include value created only by the buyer, not by the standalone target."], ["Recognize that some paid value may not transfer to another buyer"], ["Subtract synergies from historical revenue", "Synergies affect potential combined economics, not the target's reported historical revenue."]], 1, "A precedent captures one negotiation. Unique cost savings or revenue opportunities may make its multiple unsuitable for a different acquirer."),
+      o(precedents, "advanced", "Order the workflow for spreading a precedent.", ["Identify consideration and transaction structure", "Calculate equity purchase price and enterprise value", "Match target metrics to the announcement date", "Interpret premium, synergy, and market context"], "Deal terms establish value, period-matched financials establish multiples, and transaction context determines whether those multiples transfer to the current target."),
+      n([...precedents, ...diluted], "advanced", "What is the equity purchase price, in millions?", 800, "$M", "Multiply $25 of consideration per share by 32 million diluted shares. The announced offer implies an $800 million equity purchase price.", "An acquirer offers $25 per diluted share for 32 million diluted shares."),
+      m(precedents, "interview", "Which issues can make a reported acquisition premium misleading?", [["Deal rumors elevated the unaffected price"], ["The seller paid a large special dividend"], ["Contingent consideration is omitted"], ["Both prices use the same currency and share class", "Consistent currency and share class improve comparability rather than distorting the premium."]], [0, 1, 2], "Premium analysis needs a clean unaffected base and complete consideration. Rumors, distributions, and omitted contingent value can materially distort the percentage."),
+      n([...precedents, ...ev], "interview", "What transaction enterprise value is implied, in millions?", 910, "$M", "Add $150 million of assumed debt to the $800 million equity price and subtract $40 million of acquired cash. Enterprise value is $910 million.", "Equity purchase price is $800 million, assumed debt $150 million, and acquired cash $40 million."),
+    ]),
+    level("val-b7", 7, "Triangulating the Range", "Reconcile methodologies and turn overlapping evidence into a clear recommendation.", "advanced", [
+      c(methods, "core", "Why present valuation as a range?", [["Reasonable assumptions produce different supportable outcomes"], ["A range guarantees the highest sale price", "Presenting uncertainty honestly does not guarantee any negotiated transaction outcome."], ["A range removes the need to explain assumptions", "A useful range must be tied to evidence and the assumptions defining its bounds."]], 0, "Valuation depends on forecasts, market evidence, and selected assumptions. A range communicates uncertainty without pretending one output is uniquely correct."),
+      c(methods, "core", "What is a principal strength of a DCF?", [["It requires no forecast", "A DCF depends on operating forecasts, discount rates, and terminal value assumptions."], ["It links value to the company's expected cash generation"], ["It always matches trading comps", "Market evidence and intrinsic forecasts can diverge for legitimate reasons."]], 1, "A DCF values projected cash flows directly, making company-specific economics visible instead of relying only on external market pricing."),
+      m(methods, "core", "Which methods can value a mature public industrial company?", [["Comparable companies"], ["Precedent transactions"], ["Discounted cash flow"], ["A random early-stage software multiple", "An unrelated business has different growth, margins, capital needs, and risk, so its multiple lacks relevance."]], [0, 1, 2], "Public pricing, control transactions, and intrinsic cash flow each illuminate a different perspective. Relevance depends on comparable economics and reliable inputs."),
+      n(methods, "core", "What is the midpoint, in millions?", 1000, "$M", "Add the $900 million low and $1,100 million high, then divide by two. The arithmetic midpoint is $1,000 million.", "A DCF range runs from $900 million to $1,100 million."),
+      c(methods, "advanced", "Why is an LBO analysis often called a valuation floor?", [["Sponsors always outbid strategic buyers", "Sponsors face return constraints and often cannot pay for buyer-specific strategic synergies."], ["It estimates what a sponsor can pay while meeting a target return"], ["It guarantees a sale at that value", "A modeled sponsor price is an analytical reference, not a guaranteed transaction outcome."]], 1, "A sponsor's required return and financing capacity constrain entry price. Strategic buyers may justify more through synergies or different thresholds."),
+      n(methods, "advanced", "How wide is the overlapping range, in millions?", 70, "$M", "The shared interval begins at $980 million and ends at $1,050 million. Its width is therefore $70 million.", "Trading comps imply $900 million to $1,050 million and DCF implies $980 million to $1,150 million."),
+      o(methods, "advanced", "Order the steps for forming a football-field conclusion.", ["Calculate consistent ranges", "Identify assumptions driving each range", "Explain overlaps and differences", "Recommend a range supported by the strongest evidence"], "A football field is an analytical summary. The conclusion follows only after each method and its meaningful differences are understood."),
+      impact(methods, "advanced", "Show the direction of each value indication.", [["DCF value", -1], ["Trading-comps value", 0], ["Historical precedent value", 0]], "A higher discount rate reduces present value. Unchanged market prices and historical transaction data leave the other indications unchanged.", "The discount rate rises while forecasts and public peer prices remain unchanged."),
+      m([...methods, ...comps, ...precedents], "advanced", "Which explanations can reconcile precedents above comps and DCF between them?", [["Precedents include control and synergy value"], ["Public investors price a standalone minority interest"], ["DCF excludes buyer-specific synergies"], ["Different ranges prove an arithmetic error", "Methods answer different questions, so divergence can be economically reasonable without a calculation error."]], [0, 1, 2], "The methods capture different ownership positions and assumptions. Their ranking can be coherent when control, synergies, and standalone forecasts are separated."),
+      n(methods, "advanced", "What weighted enterprise value results, in millions?", 985, "$M", "The weighted values are $360 million, $350 million, and $275 million. Adding them produces a $985 million committee conclusion.", "Weights are 40% on $900 million comps, 35% on $1,000 million DCF, and 25% on $1,100 million precedents."),
+    ]),
+    level("val-b8", 8, "Sector-Specific Lenses", "Adapt metrics to financial institutions, real estate, software, and capital intensity.", "advanced", [
+      c([...multiple, ...methods], "core", "Why is price-to-book common for banks?", [["Financial assets, liabilities, and equity capital drive bank economics"], ["Bank debt is always non-operating", "Deposits and borrowings are integral inputs to a bank's operating and funding model."], ["Book value equals liquidation proceeds", "Recorded equity can differ materially from realizable asset values and liquidation proceeds."]], 0, "A bank earns returns on a leveraged financial balance sheet, so book equity and return on equity often explain valuation well."),
+      c([...multiple, ...ebitda], "core", "Why do real estate investors examine price-to-FFO?", [["FFO adds more depreciation expense", "FFO generally adds back real estate depreciation rather than deducting more of it."], ["FFO adjusts depreciation that may not reflect economic value loss"], ["FFO equals balance-sheet cash", "FFO is a performance measure and does not equal the company's cash balance."]], 1, "Real property can retain value despite accounting depreciation. FFO adjusts net income to better reflect recurring property operations."),
+      n(multiple, "core", "What equity value is implied, in millions?", 900, "$M", "Multiply $500 million of tangible common equity by 1.8x. The selected multiple implies $900 million of equity value.", "A bank has $500 million of tangible common equity and trades at 1.8x tangible book."),
+      m([...comps, ...multiple], "core", "Which metrics distinguish subscription software companies?", [["Recurring revenue growth"], ["Net revenue retention"], ["Gross and free-cash-flow margins"], ["Common stock par value", "Legal par value does not describe retention, unit economics, growth, or cash generation."]], [0, 1, 2], "Software multiples often reflect durable growth, customer expansion, gross profit quality, and the path from scale to cash generation."),
+      c([...multiple, ...methods], "advanced", "Which multiple is initially usable when EBITDA is negative?", [["EV/EBITDA as an ordinary positive multiple", "A negative EBITDA denominator is not economically comparable in the usual way."], ["EV/Revenue with separate margin and burn analysis"], ["Dividend yield when no dividend is paid", "A company with no dividend has no distribution yield to compare."]], 1, "Revenue provides a positive scale measure, but analysis must distinguish businesses by expected margins, burn, retention, and growth durability."),
+      n([...multiple, ...ebitda], "advanced", "What is the Rule of 40 score?", 42, "%", "Add 28% recurring revenue growth and a 14% free-cash-flow margin. The Rule of 40 score is 42 percentage points.", "Recurring revenue grows 28% and free-cash-flow margin is 14%."),
+      n(multiple, "advanced", "What is EV/ARR?", 7, "x", "Convert $1.4 billion to $1,400 million and divide by $200 million of recurring revenue. EV/ARR is 7.0x.", "Enterprise value is $1.4 billion and annual recurring revenue is $200 million."),
+      m([...multiple, ...ebitda], "advanced", "Which facts make EV/EBIT more informative than EV/EBITDA?", [["Maintenance capital spending is large"], ["Depreciable assets are essential"], ["Peers use similar asset lives"], ["All peers are asset-light marketplaces", "Limited fixed-asset consumption makes the depreciation distinction less important, not more."]], [0, 1, 2], "EBIT becomes more useful when depreciation represents recurring asset consumption and accounting policies are comparable enough to preserve signal."),
+      n([...multiple, ...ebitda], "advanced", "What is net leverage?", 4, "x", "Divide $360 million of net debt by $90 million of normalized EBITDA. Net leverage is 4.0x.", "Net debt is $360 million and normalized EBITDA is $90 million."),
+      impact([...ebitda, ...methods], "interview", "Show the immediate direction of each input or output.", [["EBITDA", 0], ["Unlevered free cash flow", -1], ["DCF enterprise value", -1]], "Capital spending sits below EBITDA, so EBITDA is initially unchanged. Lower free cash flow reduces intrinsic value when higher spending is permanent.", "Required maintenance capital spending rises permanently while current revenue, expenses, and depreciation stay unchanged."),
+    ]),
+    level("val-b9", 9, "Interview Synthesis", "Combine bridges, forecasts, multiples, and judgment under realistic follow-up pressure.", "interview", [
+      c([...methods, ...comps], "advanced", "Why might a lower-margin target trade above peers?", [["Investors expect faster growth or margin expansion"], ["Its nominal share price is larger", "Nominal price does not measure enterprise value, growth, margins, or expected cash generation."], ["Lower margins mechanically create a premium", "Lower margins require a compensating advantage rather than mechanically increasing value."]], 0, "A premium can reflect future rather than current economics. Growth durability, operating leverage, and competitive position should be tested."),
+      n([...ev, ...diluted], "advanced", "Bridge from the market capitalisation to enterprise value. What is enterprise value, in millions?", 1180, "$M", "Equity value is $990 million. Adding $260 million of debt and subtracting $70 million of cash produces $1,180 million.", "The target trades at $22 with 45 million diluted shares, $260 million of debt, and $70 million of cash."),
+      m(methods, "advanced", "Which checks should precede a multi-method recommendation?", [["Use one balance-sheet date for every bridge"], ["Match performance periods to multiples"], ["Explain why methods receive different emphasis"], ["Average every output regardless of relevance", "Equal averaging can give weak or inapplicable methods unjustified influence over the conclusion."]], [0, 1, 2], "A defensible synthesis requires date consistency, metric consistency, and explicit judgment about relevance. Arithmetic cannot replace methodological reasoning."),
+      n([...ebitda, ...multiple], "advanced", "What NTM enterprise value is implied, in millions?", 1380, "$M", "Grow $120 million by 15% to $138 million of NTM EBITDA, then apply 10.0x. Implied enterprise value is $1,380 million.", "LTM EBITDA is $120 million, expected growth is 15%, and selected NTM EV/EBITDA is 10.0x."),
+      c([...multiple, ...comps], "advanced", "Company A has lower EBITDA but higher enterprise value than Company B. What must be true?", [["Company A trades at higher EV/EBITDA"], ["Company A necessarily has more debt", "Enterprise value can be higher because of expectations without requiring more debt."], ["Company A necessarily has more shares", "Share count affects per-share equity value but does not determine enterprise value by itself."]], 0, "A higher numerator paired with a lower EBITDA denominator mathematically produces a higher EV/EBITDA multiple, regardless of the underlying reason."),
+      n(precedents, "advanced", "What premium does the offer represent?", 24, "%", "The $6 increase divided by the $25 unaffected price equals 24%. The unaffected date must be clean for the premium to be meaningful.", "The offer is $31 per share and the clean unaffected price is $25."),
+      o([...methods, ...ev], "interview", "Order a concise answer to how would you value this company?", ["Identify the business model, stage, and information", "Choose relevant market and intrinsic methods", "Apply consistent metrics and value bridges", "Reconcile outputs and explain the range"], "The answer should begin with context, move through method selection and mechanics, and finish with judgment rather than an unranked list."),
+      model([...ev, ...diluted], "Complete the enterprise-to-share-price bridge.", "Enterprise value is $1,250 million, debt $220 million, preferred stock $30 million, cash $100 million, and diluted shares 50 million.", [["Capital claims", [["Debt deduction", -220], ["Preferred deduction", -30]]], ["Common equity output", [["Cash addition", 100], ["Common equity value", 1100], ["Implied value per share", 22]]]], "Subtract debt and preferred stock, then add cash. The resulting $1,100 million common equity value equals $22 per diluted share."),
+      m([...methods, ...comps, ...precedents], "interview", "Which risks matter when bidding near the top of a valuation range?", [["Forecast growth may not materialize"], ["Synergies may arrive late or cost more"], ["Peer multiples may contract"], ["Overlapping methods make the bid riskless", "Overlapping methods can share assumptions and do not eliminate operating, execution, or market risk."]], [0, 1, 2], "A top-of-range bid leaves little protection against forecast misses, synergy execution problems, or market repricing. Those dependencies should be explicit."),
+      n([...multiple, ...ebitda, ...ev, ...diluted], "interview", "What is the maximum implied value per share?", 16, "$ per share", "The multiple caps enterprise value at $1,140 million. Subtracting $180 million of net debt leaves $960 million, or $16 per share.", "The buyer caps value at 12.0x on $95 million of EBITDA. Net debt is $180 million and diluted shares are 60 million."),
+    ]),
+    level("val-b10", 10, "Integrated Valuation Model", "Complete a full case from normalized metrics through four grouped valuation outputs.", "interview", [
+      c(methods, "advanced", "What is the first check when valuation methods disagree sharply?", [["Confirm dates, definitions, and value bridges are consistent"], ["Delete the lowest method", "An unexplained low output may reveal a real assumption difference or important risk."], ["Change shares until ranges overlap", "Share count should reflect actual dilution and must not become a valuation plug."]], 0, "Large gaps often begin with mismatched periods, definitions, or bridge items. Mechanical consistency should be established before debating economic assumptions."),
+      c([...multiple, ...ebitda], "advanced", "A peer multiple uses calendar-year EBITDA. Which target denominator is consistent?", [["Any LTM figure", "An arbitrary historical period can mismatch the calendar basis used by peers."], ["Target EBITDA for the same calendar year"], ["Target revenue for that year", "Revenue does not match an EBITDA multiple even when the calendar period matches."]], 1, "The numerator and denominator must share a valuation date and performance period. Calendar-year peer multiples belong with target EBITDA from that year."),
+      n(ebitda, "advanced", "Strip the non-recurring items out of reported EBITDA. What normalised EBITDA should the comparable set use, in millions?", 80, "$M", "Add the supported $5 million remediation adjustment and $3 million compensation adjustment to $72 million. Normalized EBITDA is $80 million.", "Reported EBITDA is $72 million, including a $5 million one-time remediation cost and $3 million excess owner compensation."),
+      m(comps, "advanced", "Which facts support including a company in the final peer set?", [["Similar customers and contracts"], ["Comparable growth and normalized margins"], ["Overlapping regulatory exposure"], ["A similar nominal share price", "Nominal share prices ignore company size, capital structure, earnings, growth, and risk."]], [0, 1, 2], "Peer relevance comes from operating drivers, financial profile, and risk exposure. Similar share prices provide no economic basis for inclusion."),
+      o([...methods, ...ebitda, ...ev], "advanced", "Order the integrated valuation dependencies.", ["Normalize historical and forecast metrics", "Calculate enterprise-value ranges", "Bridge each range to common equity", "Divide by diluted shares and reconcile"], "Reliable operating metrics feed enterprise values, capital claims convert them to common equity, and dilution produces the final per-share range."),
+      n([...comps, ...multiple, ...ebitda], "advanced", "What trading-comps enterprise value is implied, in millions?", 840, "$M", "Multiply $80 million of normalized NTM EBITDA by the selected 10.5x peer multiple. The indicated enterprise value is $840 million.", "Normalized NTM EBITDA is $80 million and the selected peer median is 10.5x."),
+      model([...comps, ...multiple, ...ebitda, ...ev], "Complete the trading-comps valuation model.", "Revenue is $240 million, EBITDA margin 25%, selected EV/EBITDA 9.0x, and net debt $90 million.", [["Operating metrics", [["Revenue", 240], ["EBITDA", 60]]], ["Valuation outputs", [["Selected EV/EBITDA", 9], ["Enterprise value", 540], ["Equity value", 450]]]], "A 25% margin produces $60 million of EBITDA. Applying 9.0x gives $540 million of enterprise value and $450 million after net debt."),
+      model([...precedents, ...diluted, ...ev], "Complete the precedent-transaction valuation model.", "Unaffected price is $18, selected premium 25%, diluted shares 40 million, debt $160 million, and cash $40 million.", [["Offer terms", [["Selected premium", 25], ["Offer price per share", 22.5]]], ["Transaction values", [["Equity purchase price", 900], ["Net debt assumed", 120], ["Enterprise value", 1020]]]], "A 25% premium lifts $18 to $22.50. Forty million shares imply $900 million of equity value, and net debt produces $1,020 million of enterprise value."),
+      model([...methods, ...ev, ...diluted], "Complete the simplified DCF valuation model.", "Terminal EBITDA is $100 million, exit multiple 11.0x, discount factor 0.75, explicit cash-flow present value $260 million, net debt $185 million, and diluted shares 45 million.", [["Terminal value", [["Undiscounted terminal value", 1100], ["Present value of terminal value", 825]]], ["DCF outputs", [["Enterprise value", 1085], ["Equity value", 900], ["Implied value per share", 20]]]], "Terminal value is $1,100 million and discounts to $825 million. Adding explicit cash flows, subtracting net debt, and dividing by shares produces $20 per share."),
+      model([...methods, ...ev, ...diluted], "Complete the football-field reconciliation model.", "Trading comps imply $900 million to $1,080 million of enterprise value, DCF implies $980 million to $1,160 million, net debt is $180 million, and diluted shares are 40 million.", [["Trading-comps equity range", [["Low equity value", 720], ["High equity value", 900], ["Low value per share", 18], ["High value per share", 22.5]]], ["DCF equity range", [["Low equity value", 800], ["High equity value", 980], ["Low value per share", 20], ["High value per share", 24.5]]], ["Overlapping evidence", [["Low overlapping enterprise value", 980], ["High overlapping enterprise value", 1080], ["Low overlapping value per share", 20], ["High overlapping value per share", 22.5]]]], "Subtract $180 million of net debt from each endpoint and divide by 40 million shares. The methods overlap from $20.00 to $22.50 per share."),
+    ]),
   ],
 };

@@ -103,6 +103,8 @@ export interface ImpactQuestion extends QuestionBase {
     answer: number;
     /** Absolute tolerance for `value` mode. Defaults to 0.01. */
     tolerance?: number;
+    /** Overrides the question unit when one line is a percentage or a multiple. */
+    unit?: string;
   }[];
   unit?: string;
 }

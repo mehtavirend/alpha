@@ -436,7 +436,7 @@ function FeedbackSheet({
                 </h3>
                 <ProMark
                   tone="solid"
-                  className="mono rounded-[4px] bg-[var(--navy)] px-1.5 py-0.5 text-[9.5px]"
+                  className="mono rounded-[4px] bg-[var(--navy)] px-2 py-[3px] text-[11px]"
                 />
               </div>
               <p className="mt-1 max-w-[680px] text-[13px] leading-[1.55] text-[var(--ink-2)]">

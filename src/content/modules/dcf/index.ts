@@ -3,451 +3,1045 @@ import type { Module } from "../../types";
 export const dcf: Module = {
   id: "dcf",
   name: "DCF",
-  tagline: "Free cash flow, WACC, terminal value",
+  tagline: "Forecast cash flow, discount risk, defend value",
   description:
-    "'Walk me through a DCF' is asked in almost every interview. The mechanics are learnable; the judgment about assumptions is what gets graded.",
+    "A strong DCF answer connects operating assumptions, capital intensity, discount rates, terminal value, and the enterprise-to-equity bridge. The arithmetic matters, but interviewers are testing whether each assumption tells one coherent economic story.",
   accent: "#f59e0b",
   icon: "◈",
   concepts: [
-    {
-      id: "dcf-ufcf",
-      moduleId: "dcf",
-      name: "Unlevered Free Cash Flow",
-      blurb: "Building FCF from EBIT and why it is unlevered.",
-    },
-    {
-      id: "dcf-wacc",
-      moduleId: "dcf",
-      name: "WACC",
-      blurb: "Blending cost of equity and after-tax cost of debt.",
-    },
-    {
-      id: "dcf-capm",
-      moduleId: "dcf",
-      name: "Cost of Equity & Beta",
-      blurb: "CAPM, levered vs. unlevered beta, and the equity risk premium.",
-    },
-    {
-      id: "dcf-terminal",
-      moduleId: "dcf",
-      name: "Terminal Value",
-      blurb: "Gordon growth vs. exit multiple, and sanity-checking both.",
-    },
-    {
-      id: "dcf-discounting",
-      moduleId: "dcf",
-      name: "Discounting & Mid-Year",
-      blurb: "Present value mechanics and the mid-year convention.",
-    },
-    {
-      id: "dcf-sensitivity",
-      moduleId: "dcf",
-      name: "Sensitivity & Judgment",
-      blurb: "What actually moves the answer, and how to defend it.",
-    },
+    { id: "dcf-framework", moduleId: "dcf", name: "DCF Framework", blurb: "Matching forecast cash flows, discount rates, valuation outputs, and model checks." },
+    { id: "dcf-ufcf", moduleId: "dcf", name: "Unlevered Free Cash Flow", blurb: "Building cash flow available to debt and equity holders from operating profit." },
+    { id: "dcf-forecasting", moduleId: "dcf", name: "Operating Forecasts", blurb: "Turning revenue drivers, margins, reinvestment, and working capital into projections." },
+    { id: "dcf-taxes", moduleId: "dcf", name: "Cash Taxes", blurb: "Separating normalized operating taxes from financing effects and temporary tax shields." },
+    { id: "dcf-wacc", moduleId: "dcf", name: "WACC", blurb: "Weighting market-value costs of debt, equity, and other permanent capital correctly." },
+    { id: "dcf-capm", moduleId: "dcf", name: "Cost of Equity and Beta", blurb: "Using CAPM and comparable-company betas to estimate required equity returns." },
+    { id: "dcf-terminal", moduleId: "dcf", name: "Terminal Value", blurb: "Applying perpetuity growth and exit multiple methods to a sustainable final year." },
+    { id: "dcf-discounting", moduleId: "dcf", name: "Discounting Conventions", blurb: "Placing forecast and terminal cash flows in time using end-year, mid-year, and stub periods." },
+    { id: "dcf-bridge", moduleId: "dcf", name: "Enterprise to Equity Bridge", blurb: "Adjusting enterprise value for debt, cash, noncontrolling interests, and diluted shares." },
+    { id: "dcf-sensitivity", moduleId: "dcf", name: "Sensitivity and Judgment", blurb: "Pressure-testing assumptions, reconciling methods, and explaining what drives valuation." },
   ],
   levels: [
     {
-      id: "dcf-1",
-      moduleId: "dcf",
-      index: 1,
-      title: "DCF Mechanics",
-      summary: "The walkthrough, step by step, and building unlevered free cash flow.",
-      difficulty: "fundamentals",
+      id: "dcf-1", moduleId: "dcf", index: 1, title: "DCF Architecture",
+      summary: "Build the valuation in the right order and match each cash flow to its claimant.", difficulty: "fundamentals",
       questions: [
         {
-          id: "dcf-1-q1",
-          kind: "order",
-          concepts: ["dcf-ufcf", "dcf-terminal"],
-          difficulty: "fundamentals",
-          prompt: "Walk me through a DCF. Put the steps in order.",
-          steps: [
-            { id: "s1", text: "Project unlevered free cash flow for 5-10 years" },
-            { id: "s2", text: "Calculate WACC as the discount rate" },
-            { id: "s3", text: "Discount each projected cash flow to present value" },
-            { id: "s4", text: "Calculate terminal value at the end of the projection period" },
-            { id: "s5", text: "Discount terminal value back to present value" },
-            { id: "s6", text: "Sum the discounted cash flows and terminal value to get enterprise value" },
-            { id: "s7", text: "Bridge from enterprise value to equity value, then divide by diluted shares" },
-          ],
-          explanation:
-            "Seven steps, and the last one is where candidates run out of steam. A DCF using unlevered free cash flow produces enterprise value, not equity value, so you must subtract net debt and other claims and divide by diluted shares to reach an implied share price. Finishing that bridge unprompted signals you have actually built one.",
-        },
-        {
-          id: "dcf-1-q2",
-          kind: "order",
-          concepts: ["dcf-ufcf"],
-          difficulty: "fundamentals",
-          prompt: "Build unlevered free cash flow. Order the calculation.",
-          steps: [
-            { id: "s1", text: "Start with EBIT" },
-            { id: "s2", text: "Multiply by (1 − tax rate) to get NOPAT" },
-            { id: "s3", text: "Add back depreciation & amortization" },
-            { id: "s4", text: "Subtract capital expenditures" },
-            { id: "s5", text: "Subtract the increase in net working capital" },
-          ],
-          explanation:
-            "Unlevered free cash flow = EBIT × (1 − t) + D&A − capex − ΔNWC. Starting at EBIT rather than net income is what makes it unlevered: interest never enters, so the cash flow belongs to all capital providers and is correctly discounted at WACC.",
-        },
-        {
-          id: "dcf-1-q3",
-          kind: "choice",
-          concepts: ["dcf-ufcf", "dcf-wacc"],
-          difficulty: "core",
-          prompt: "Why do we use unlevered free cash flow with WACC rather than levered free cash flow?",
+          id: "dcf-1-q1", kind: "choice", concepts: ["dcf-framework"], difficulty: "fundamentals",
+          prompt: "What is the core purpose of a discounted cash flow valuation?",
           options: [
-            {
-              id: "a",
-              text: "Unlevered cash flow belongs to all capital providers, so it must be discounted at the blended cost of all capital, and the result is comparable across capital structures",
-            },
-            {
-              id: "b",
-              text: "Levered free cash flow is harder to project",
-              rebuttal:
-                "Projecting interest is not the obstacle. The issue is matching the cash flow to the right discount rate and the right output.",
-            },
-            {
-              id: "c",
-              text: "Unlevered free cash flow is always larger, producing a higher valuation",
-              rebuttal:
-                "A DCF is not a device for producing the number you want, and the discount rate adjusts anyway. Both approaches should converge in theory.",
-            },
+            { id: "a", text: "Estimate intrinsic value by present-valuing cash the business can generate for its capital providers" },
+            { id: "b", text: "Predict the exact share price on a specific future date", rebuttal: "A DCF estimates value from assumptions and produces a range. It cannot predict the market's exact price or timing." },
+            { id: "c", text: "Apply the current peer-group multiple to next year's earnings", rebuttal: "Applying a peer multiple is relative valuation. A DCF values forecast cash flows independently of current peer pricing." },
+          ], answerId: "a",
+          explanation: "A DCF converts future cash flows into today's value using a discount rate that reflects their risk. It is an intrinsic method because value comes from the company's own cash-generating capacity, although market inputs still inform WACC and terminal-value checks.",
+        },
+        {
+          id: "dcf-1-q2", kind: "order", concepts: ["dcf-framework", "dcf-ufcf", "dcf-terminal", "dcf-bridge"], difficulty: "fundamentals",
+          prompt: "Put the major steps of an unlevered DCF in their working order.",
+          steps: [
+            { id: "forecast", text: "Forecast operating results and unlevered free cash flow" },
+            { id: "wacc", text: "Estimate WACC from market-value capital costs" },
+            { id: "pv", text: "Discount explicit-period cash flows to the valuation date" },
+            { id: "terminal", text: "Calculate and discount terminal value" },
+            { id: "ev", text: "Add present values to obtain enterprise value" },
+            { id: "bridge", text: "Bridge enterprise value to equity value and implied value per share" },
           ],
-          answerId: "a",
-          explanation:
-            "Match the cash flow to the claimants. Unlevered cash flow goes to debt and equity together, so it is discounted at WACC and yields enterprise value. Levered free cash flow is after interest and goes only to equity, so it is discounted at the cost of equity and yields equity value directly. Mixing the two is the classic error.",
+          explanation: "The sequence follows the model's dependencies. Operating assumptions create UFCF, capital costs determine WACC, and those inputs produce enterprise value. Because UFCF serves all capital providers, the final bridge must remove non-equity claims before calculating value per diluted share.",
         },
         {
-          id: "dcf-1-q4",
-          kind: "numeric",
-          concepts: ["dcf-ufcf"],
-          difficulty: "core",
-          context:
-            "EBIT $400. Tax rate 25%. D&A $80. Capex $120. Net working capital increased $30.",
-          prompt: "What is unlevered free cash flow?",
-          answer: 230,
-          unit: "$",
-          explanation:
-            "NOPAT = 400 × 0.75 = 300. Then 300 + 80 − 120 − 30 = 230. Note that D&A is added back and then capex is subtracted separately, they are not the same number, and the gap between them is one of the more informative things in a projection.",
-          hint: "Tax EBIT first, then handle the non-cash and investment items.",
-        },
-        {
-          id: "dcf-1-q5",
-          kind: "choice",
-          concepts: ["dcf-ufcf"],
-          difficulty: "core",
-          prompt:
-            "In the final projection year of a DCF, what should the relationship between capex and D&A generally be?",
+          id: "dcf-1-q3", kind: "choice", concepts: ["dcf-ufcf", "dcf-wacc"], difficulty: "fundamentals",
+          prompt: "Why is unlevered free cash flow discounted at WACC?",
           options: [
-            {
-              id: "a",
-              text: "Roughly equal, a business in steady state reinvests about what it depreciates",
-            },
-            {
-              id: "b",
-              text: "Capex should be well above D&A to reflect continued growth",
-              rebuttal:
-                "That is appropriate during the growth years, but the terminal year is meant to represent a mature steady state that can be perpetuated.",
-            },
-            {
-              id: "c",
-              text: "Capex should be zero because the asset base is complete",
-              rebuttal:
-                "Assets wear out. Zero capex in perpetuity implies the business eventually stops operating.",
-            },
+            { id: "a", text: "It is before interest and belongs to debt and equity investors, so the discount rate must blend both required returns" },
+            { id: "b", text: "It is always larger than levered free cash flow", rebuttal: "Relative size is not the matching principle. Taxes, debt service, and financing assumptions can make the comparison vary by period." },
+            { id: "c", text: "WACC removes all operating risk from the forecast", rebuttal: "WACC prices operating and financing risk; it does not remove risk or repair an unrealistic operating forecast." },
+          ], answerId: "a",
+          explanation: "Cash flow and discount rate must cover the same claimants. UFCF excludes interest, so both lenders and shareholders have claims on it. WACC blends their required returns and the resulting present value is enterprise value. Levered cash flow instead pairs with cost of equity.",
+        },
+        {
+          id: "dcf-1-q4", kind: "choice", concepts: ["dcf-framework", "dcf-bridge"], difficulty: "core",
+          prompt: "What valuation output results from discounting unlevered free cash flow?",
+          options: [
+            { id: "a", text: "Enterprise value, because the cash flow is available before payments to debt holders" },
+            { id: "b", text: "Equity value, because shareholders ultimately own the company", rebuttal: "Shareholders own the residual, but UFCF is measured before satisfying debt and other senior claims, so it values the whole enterprise." },
+            { id: "c", text: "Book value, because the forecast begins with accounting earnings", rebuttal: "Book value records historical accounting balances. Discounted future cash generation produces an economic value, not historical carrying value." },
+          ], answerId: "a",
+          explanation: "An unlevered DCF values operations available to every capital provider, which is enterprise value. To reach common equity value, add non-operating cash and investments, then subtract debt, preferred stock, noncontrolling interests, and other debt-like claims.",
+        },
+        {
+          id: "dcf-1-q5", kind: "numeric", concepts: ["dcf-ufcf"], difficulty: "core",
+          context: "EBIT is $180, the tax rate is 25%, D&A is $35, capex is $50, and net working capital increases by $20.",
+          prompt: "Calculate unlevered free cash flow.", answer: 100, unit: "$",
+          explanation: "NOPAT is $180 times 75%, or $135. Add back $35 of non-cash D&A, subtract $50 of capex, and subtract the $20 increase in net working capital. UFCF is therefore $100. Interest never enters because the calculation is unlevered.",
+          hint: "Use EBIT after tax, then add non-cash charges and subtract investment needs.",
+        },
+        {
+          id: "dcf-1-q6", kind: "choice", concepts: ["dcf-framework", "dcf-wacc"], difficulty: "core",
+          prompt: "Which pairing is internally consistent in a valuation model?",
+          options: [
+            { id: "a", text: "Levered free cash flow with cost of equity, producing equity value directly" },
+            { id: "b", text: "Levered free cash flow with WACC, producing enterprise value", rebuttal: "Levered cash flow is after debt service and belongs only to equity. WACC includes a return for lenders who no longer share that cash flow." },
+            { id: "c", text: "Unlevered free cash flow with cost of debt, producing equity value", rebuttal: "UFCF serves both debt and equity, while cost of debt prices only the lender's lower-risk claim. The claimant sets do not match." },
+          ], answerId: "a",
+          explanation: "The two valid frameworks are UFCF discounted at WACC to enterprise value, or levered free cash flow discounted at cost of equity to equity value. Both should converge under consistent financing assumptions, but mixing their cash flows and rates creates a valuation error.",
+        },
+        {
+          id: "dcf-1-q7", kind: "order", concepts: ["dcf-ufcf"], difficulty: "core",
+          prompt: "Order the standard construction of unlevered free cash flow from EBIT.",
+          steps: [
+            { id: "ebit", text: "Start with EBIT" }, { id: "tax", text: "Apply operating taxes to derive NOPAT" },
+            { id: "da", text: "Add back depreciation and amortization" }, { id: "capex", text: "Subtract capital expenditures" },
+            { id: "nwc", text: "Subtract the increase in net working capital" },
           ],
-          answerId: "a",
-          explanation:
-            "Terminal value assumes the final year repeats forever with modest growth, so that year must be sustainable. Capex materially above D&A in the terminal year understates cash flow permanently; capex below D&A implies a shrinking asset base. Converging them is a standard sanity check, along with a normalized margin and a working capital change consistent with terminal growth.",
+          explanation: "UFCF equals EBIT times one minus the tax rate, plus D&A, minus capex, minus the increase in NWC. The order is useful in interviews because each adjustment has a distinct economic purpose: taxes, non-cash expense, fixed investment, and operating liquidity.",
+        },
+        {
+          id: "dcf-1-q8", kind: "numeric", concepts: ["dcf-bridge"], difficulty: "core",
+          context: "Enterprise value is $1,250. Debt is $300, cash is $80, and noncontrolling interest is $40. There are no other adjustments.",
+          prompt: "Calculate common equity value.", answer: 990, unit: "$",
+          explanation: "Start with enterprise value of $1,250, subtract $300 of debt, add $80 of cash, and subtract $40 of noncontrolling interest. Common equity value is $990. The signs reflect which claims are already included in enterprise value but do not belong to common shareholders.",
+        },
+        {
+          id: "dcf-1-q9", kind: "impact", mode: "direction", concepts: ["dcf-forecasting", "dcf-sensitivity"], difficulty: "advanced",
+          context: "Forecast revenue growth increases while margins, reinvestment ratios, capital structure, and market inputs remain unchanged.",
+          prompt: "Show the directional effect on the key DCF outputs.",
+          lines: [
+            { id: "ufcf", label: "Forecast UFCF", answer: 1 }, { id: "wacc", label: "WACC", answer: 0 },
+            { id: "ev", label: "Enterprise value", answer: 1 },
+          ],
+          explanation: "Higher revenue at unchanged margins and reinvestment ratios raises operating profit and UFCF. WACC does not change because the capital structure and market pricing inputs are held constant. Higher forecast cash flows then increase enterprise value, all else equal.",
+        },
+        {
+          id: "dcf-1-q10", kind: "order", concepts: ["dcf-framework", "dcf-terminal", "dcf-sensitivity", "dcf-bridge"], difficulty: "advanced",
+          prompt: "Order the final checks before presenting an implied DCF share price.",
+          steps: [
+            { id: "forecast", text: "Confirm forecast drivers and terminal-year economics are sustainable" },
+            { id: "terminal", text: "Cross-check terminal growth against the implied exit multiple, or vice versa" },
+            { id: "sensitivity", text: "Run sensitivities around the assumptions that drive the result" },
+            { id: "bridge", text: "Reconcile enterprise value to common equity value" },
+            { id: "shares", text: "Divide by correctly calculated diluted shares outstanding" },
+          ],
+          explanation: "A polished DCF answer does not stop at a single enterprise value. It validates the operating case, reconciles the two terminal frameworks, shows a defensible range, and checks every bridge item and diluted share before presenting an implied price.",
         },
       ],
     },
     {
-      id: "dcf-2",
-      moduleId: "dcf",
-      index: 2,
-      title: "WACC & Cost of Capital",
-      summary: "CAPM, beta unlevering, and where the inputs actually come from.",
-      difficulty: "core",
+      id: "dcf-2", moduleId: "dcf", index: 2, title: "Free Cash Flow Mechanics",
+      summary: "Translate operating profit into cash while handling taxes, reinvestment, and working capital.", difficulty: "core",
       questions: [
         {
-          id: "dcf-2-q1",
-          kind: "numeric",
-          concepts: ["dcf-capm"],
-          difficulty: "core",
-          context: "Risk-free rate 4%. Equity risk premium 6%. Levered beta 1.3.",
-          prompt: "What is the cost of equity, in percent?",
-          answer: 11.8,
-          tolerance: 0.05,
-          unit: "%",
-          explanation:
-            "CAPM: cost of equity = risk-free + beta × equity risk premium = 4% + 1.3 × 6% = 11.8%. The risk-free rate is typically the 10-year or 20-year Treasury to match the long horizon of the cash flows. A size premium is often added for smaller companies.",
-        },
-        {
-          id: "dcf-2-q2",
-          kind: "numeric",
-          concepts: ["dcf-wacc"],
-          difficulty: "core",
-          context:
-            "Equity value $700m. Debt $300m. Cost of equity 12%. Pre-tax cost of debt 7%. Tax rate 25%.",
-          prompt: "What is WACC, in percent?",
-          answer: 9.975,
-          tolerance: 0.05,
-          unit: "%",
-          explanation:
-            "Total capital = 1,000. WACC = (700/1,000) × 12% + (300/1,000) × 7% × (1 − 0.25) = 8.4% + 1.575% = 9.975%, so about 10.0%. The after-tax adjustment on debt captures the fact that interest is deductible, which is why debt is the cheaper source of capital.",
-          hint: "Weight by market values, and remember only debt gets the tax adjustment.",
-        },
-        {
-          id: "dcf-2-q3",
-          kind: "order",
-          concepts: ["dcf-capm"],
-          difficulty: "advanced",
-          prompt:
-            "You need a beta for a private company. Put the steps in order.",
-          steps: [
-            { id: "s1", text: "Collect levered betas for a set of public comparable companies" },
-            { id: "s2", text: "Unlever each comp's beta using its own capital structure and tax rate" },
-            { id: "s3", text: "Take the median or mean unlevered beta of the peer set" },
-            { id: "s4", text: "Relever that beta at the target's capital structure and tax rate" },
-            { id: "s5", text: "Plug the relevered beta into CAPM to get the cost of equity" },
-          ],
-          explanation:
-            "Unlevering strips out each peer's financing risk to isolate business risk; relevering adds back the target's own financing risk. The formula is βU = βL / (1 + (1 − t) × D/E). Skipping the unlever step imports the peers' capital structures into your target, which is the whole thing the process exists to prevent.",
-        },
-        {
-          id: "dcf-2-q4",
-          kind: "choice",
-          concepts: ["dcf-wacc"],
-          difficulty: "advanced",
-          prompt:
-            "A company adds a large amount of debt to its capital structure. What happens to WACC?",
+          id: "dcf-2-q1", kind: "choice", concepts: ["dcf-ufcf", "dcf-taxes"], difficulty: "fundamentals",
+          prompt: "What does NOPAT represent in an unlevered DCF?",
           options: [
-            {
-              id: "a",
-              text: "It falls at first as cheap after-tax debt is added, then rises as financial distress risk pushes up both the cost of equity and the cost of debt",
-            },
-            {
-              id: "b",
-              text: "It falls continuously, since debt is always cheaper than equity",
-              rebuttal:
-                "That holds only while leverage is modest. At high leverage, equity holders demand more for bearing greater risk and lenders reprice too.",
-            },
-            {
-              id: "c",
-              text: "It is unchanged, because capital structure does not affect firm value",
-              rebuttal:
-                "That is Modigliani-Miller without taxes. Once you allow interest deductibility and bankruptcy costs, the U-shaped curve appears.",
-            },
+            { id: "a", text: "After-tax operating profit before financing costs" },
+            { id: "b", text: "Net income plus interest expense", rebuttal: "That shortcut can miss tax and non-operating differences. NOPAT is built directly from EBIT using an operating tax rate." },
+            { id: "c", text: "EBITDA after subtracting cash taxes", rebuttal: "EBITDA still excludes D&A, while NOPAT starts from EBIT and therefore includes the operating cost of asset consumption." },
+          ], answerId: "a",
+          explanation: "NOPAT is EBIT multiplied by one minus the normalized operating tax rate. It estimates the after-tax profit generated by operations before interest and other financing effects. It is the earnings base for UFCF, not a reported income-statement subtotal.",
+        },
+        {
+          id: "dcf-2-q2", kind: "numeric", concepts: ["dcf-ufcf", "dcf-taxes"], difficulty: "core",
+          context: "EBITDA is $260, D&A is $45, the tax rate is 25%, capex is $70, and net working capital increases by $18.",
+          prompt: "Starting from EBITDA, calculate unlevered free cash flow.", answer: 118.25, tolerance: 0.01, unit: "$",
+          explanation: "EBIT is $215 after subtracting $45 of D&A. NOPAT is $161.25, then add back $45 of D&A, subtract $70 of capex, and subtract the $18 NWC increase. The result is $118.25 of UFCF available to debt and equity holders.",
+        },
+        {
+          id: "dcf-2-q3", kind: "choice", concepts: ["dcf-ufcf"], difficulty: "core",
+          prompt: "Why is D&A subtracted in EBIT and then added back in UFCF?",
+          options: [
+            { id: "a", text: "It reduces taxable operating income but is not a current-period cash outflow" },
+            { id: "b", text: "It has no economic relationship to the asset base", rebuttal: "D&A reflects historical investment and asset consumption. It is non-cash today, but it signals the need for replacement capex." },
+            { id: "c", text: "Adding it back permanently eliminates the cost of maintaining assets", rebuttal: "Capex captures the cash cost of maintaining and expanding assets. Ignoring capex after the add-back would overstate free cash flow." },
+          ], answerId: "a",
+          explanation: "D&A is an accounting allocation, so EBIT includes it and receives its tax shield. Because no cash leaves in the current period, UFCF adds it back. Capex is then subtracted separately to capture actual cash investment, which may differ materially from D&A.",
+        },
+        {
+          id: "dcf-2-q4", kind: "choice", concepts: ["dcf-ufcf", "dcf-forecasting"], difficulty: "core",
+          prompt: "How does an increase in operating net working capital affect UFCF?",
+          options: [
+            { id: "a", text: "It reduces UFCF because additional cash is tied up in operating assets net of operating liabilities" },
+            { id: "b", text: "It increases UFCF because current assets are higher", rebuttal: "Higher receivables or inventory represent cash not yet collected or already spent. Asset growth is a use of cash, not a source." },
+            { id: "c", text: "It has no effect because working capital is on the balance sheet", rebuttal: "The DCF converts accrual earnings to cash. Changes in operating balance-sheet accounts are essential reconciling items." },
+          ], answerId: "a",
+          explanation: "An increase in receivables or inventory uses cash, while an increase in payables provides cash. The net increase in operating NWC is therefore subtracted in UFCF. A decrease in NWC releases cash and enters the formula as a positive contribution.",
+        },
+        {
+          id: "dcf-2-q5", kind: "numeric", concepts: ["dcf-ufcf", "dcf-forecasting"], difficulty: "core",
+          context: "Revenue rises from $500 to $575. Operating NWC is 12% of revenue initially and 11% in the forecast year.",
+          prompt: "Calculate the forecast-year increase in operating NWC.", answer: 3.25, tolerance: 0.01, unit: "$",
+          explanation: "Initial NWC is $500 times 12%, or $60. Forecast NWC is $575 times 11%, or $63.25. The increase is only $3.25 because the efficiency improvement offsets most of the working capital needed to support higher revenue.",
+        },
+        {
+          id: "dcf-2-q6", kind: "choice", concepts: ["dcf-taxes", "dcf-ufcf"], difficulty: "advanced",
+          prompt: "Why should an unlevered DCF normally tax EBIT rather than use reported cash taxes without adjustment?",
+          options: [
+            { id: "a", text: "Reported cash taxes may include interest tax shields, non-operating items, and temporary timing effects that do not match unlevered operations" },
+            { id: "b", text: "Cash taxes are never relevant to valuation", rebuttal: "Cash taxes are a real use of cash. The issue is normalizing them and removing financing or temporary effects, not ignoring them." },
+            { id: "c", text: "Taxing EBIT guarantees the company pays the statutory rate every year", rebuttal: "A model may explicitly reflect NOLs and jurisdictional differences. Taxing EBIT is a clean starting framework, not a claim about exact payments." },
+          ], answerId: "a",
+          explanation: "UFCF should reflect taxes attributable to operations as if the business were unlevered. Reported cash taxes can be distorted by interest deductibility, NOL usage, settlements, and timing. A normalized EBIT tax rate preserves the claimant matching principle.",
+        },
+        {
+          id: "dcf-2-q7", kind: "impact", mode: "value", concepts: ["dcf-ufcf", "dcf-taxes"], difficulty: "core",
+          context: "EBITDA is $200, D&A is $30, the tax rate is 25%, capex is $40, and NWC increases by $10.",
+          prompt: "Complete the operating cash flow build.", unit: "$",
+          lines: [
+            { id: "ebit", label: "EBIT", answer: 170 }, { id: "nopat", label: "NOPAT", answer: 127.5 },
+            { id: "ufcf", label: "UFCF", answer: 107.5 },
           ],
-          answerId: "a",
-          explanation:
-            "WACC is U-shaped in leverage. Early debt lowers it through the tax shield. Past some point, distress costs dominate: beta rises with leverage, credit spreads widen, and WACC turns back up. The minimum is the theoretical optimal capital structure, a concept interviewers like, even though nobody can locate it precisely in practice.",
+          explanation: "EBIT is $170 after $30 of D&A. Applying a 25% tax rate gives $127.50 of NOPAT. Adding back $30 of D&A, subtracting $40 of capex, and subtracting the $10 NWC investment produces $107.50 of UFCF.",
+        },
+        {
+          id: "dcf-2-q8", kind: "numeric", concepts: ["dcf-taxes", "dcf-ufcf"], difficulty: "advanced",
+          context: "EBIT is $120 and the statutory tax rate is 25%. The company has $50 of usable operating NOLs. Ignore limitations and deferred taxes.",
+          prompt: "Calculate cash operating taxes for the year.", answer: 17.5, tolerance: 0.01, unit: "$",
+          explanation: "The NOL offsets $50 of EBIT, leaving $70 of taxable operating income. At 25%, cash taxes are $17.50. A detailed DCF can model this temporary shield explicitly, then revert to a normalized operating tax rate after the NOL is exhausted.",
+        },
+        {
+          id: "dcf-2-q9", kind: "numeric", concepts: ["dcf-ufcf", "dcf-taxes"], difficulty: "advanced",
+          context: "EBIT is $320, the operating tax rate is 27%, D&A is $55, capex is $80, and net working capital decreases by $12.",
+          prompt: "Starting from EBIT, calculate unlevered free cash flow.", answer: 220.6, tolerance: 0.01, unit: "$",
+          explanation: "NOPAT is $320 times 73%, or $233.60. Add back $55 of D&A, subtract $80 of capex, and add the $12 working capital release. UFCF is $220.60. The decrease in NWC is a source of cash, so its sign is positive.",
+        },
+        {
+          id: "dcf-2-q10", kind: "order", concepts: ["dcf-ufcf", "dcf-taxes", "dcf-forecasting"], difficulty: "interview",
+          prompt: "Order the checks used to normalize a noisy reported cash flow into recurring UFCF.",
+          steps: [
+            { id: "operations", text: "Separate operating profit from financing and non-operating items" },
+            { id: "tax", text: "Apply normalized operating taxes and model temporary tax shields explicitly" },
+            { id: "noncash", text: "Add back recurring non-cash charges included in operating profit" },
+            { id: "reinvestment", text: "Subtract maintenance and growth capital expenditures" },
+            { id: "working", text: "Subtract normalized operating working capital investment" },
+            { id: "oneoff", text: "Remove one-time cash flows that do not support the forecast economics" },
+          ],
+          explanation: "Normalization is not a mechanical add-back exercise. Each adjustment must preserve the economics of running the business. The final UFCF should exclude financing, reflect sustainable cash taxes and reinvestment, and remove genuinely non-recurring items without erasing recurring costs.",
         },
       ],
     },
     {
-      id: "dcf-3",
-      moduleId: "dcf",
-      index: 3,
-      title: "Terminal Value",
-      summary: "Two methods, and the sanity check that ties them together.",
+      id: "dcf-3", moduleId: "dcf", index: 3, title: "Operating Forecasts",
+      summary: "Build driver-based revenue, margins, reinvestment, and a sustainable terminal year.", difficulty: "core",
+      questions: [
+        {
+          id: "dcf-3-q1", kind: "choice", concepts: ["dcf-forecasting"], difficulty: "fundamentals",
+          prompt: "What makes a revenue forecast genuinely driver based?",
+          options: [
+            { id: "a", text: "It decomposes growth into operating causes such as volume, price, customers, locations, or market share" },
+            { id: "b", text: "It repeats the historical growth rate in every projected year", rebuttal: "A flat historical rate ignores capacity, competition, pricing, and market maturation. It is an extrapolation, not an operating forecast." },
+            { id: "c", text: "It sets revenue growth equal to the terminal growth rate immediately", rebuttal: "Terminal growth represents a mature steady state. Applying it immediately erases the explicit transition the forecast period should capture." },
+          ], answerId: "a",
+          explanation: "A driver-based forecast connects revenue to observable operating mechanics. The appropriate drivers vary by sector, but the principle is constant: units times price, customers times spend, or locations times sales per location makes assumptions testable and internally consistent.",
+        },
+        {
+          id: "dcf-3-q2", kind: "numeric", concepts: ["dcf-forecasting"], difficulty: "core",
+          context: "A product sells 800 units at $50 each. Next year unit volume grows 25% and price rises 4%.",
+          prompt: "Calculate next year's revenue.", answer: 52000, unit: "$",
+          explanation: "Next-year volume is 800 times 1.25, or 1,000 units. Price becomes $52 after the 4% increase. Multiplying 1,000 units by $52 gives $52,000 of revenue, which is 30% growth because volume and price compound.",
+        },
+        {
+          id: "dcf-3-q3", kind: "choice", concepts: ["dcf-forecasting", "dcf-sensitivity"], difficulty: "core",
+          prompt: "How should a forecast usually move from a high-growth period toward terminal value?",
+          options: [
+            { id: "a", text: "Growth, margins, and reinvestment should converge gradually toward a sustainable mature-state relationship" },
+            { id: "b", text: "Every assumption should remain at the peak forecast-year level forever", rebuttal: "Peak economics often attract competition and require reinvestment. Perpetuating them without support can make terminal value economically impossible." },
+            { id: "c", text: "Revenue should drop to zero growth in the final explicit year", rebuttal: "A mature company can still grow with inflation and the economy. The transition should fit the business, not force an arbitrary zero." },
+          ], answerId: "a",
+          explanation: "The explicit period is a bridge from current conditions to steady state. Growth typically fades, margins approach a defensible mature level, and capex and working capital support terminal growth. Abrupt final-year jumps indicate that the forecast and terminal assumptions do not connect.",
+        },
+        {
+          id: "dcf-3-q4", kind: "numeric", concepts: ["dcf-forecasting"], difficulty: "core",
+          context: "Revenue is $900, gross margin is 45%, operating expenses excluding D&A are $220, and D&A is $50.",
+          prompt: "Calculate EBIT for the forecast year.", answer: 135, unit: "$",
+          explanation: "Gross profit is $900 times 45%, or $405. Subtracting $220 of cash operating expenses gives $185 of EBITDA, and subtracting $50 of D&A gives $135 of EBIT. Keeping each margin layer explicit helps identify what drives forecast improvement.",
+        },
+        {
+          id: "dcf-3-q5", kind: "choice", concepts: ["dcf-forecasting", "dcf-ufcf"], difficulty: "core",
+          prompt: "Why is terminal-year capex often expected to approach D&A for a mature business?",
+          options: [
+            { id: "a", text: "A stable asset base generally requires replacement investment near the amount of assets consumed" },
+            { id: "b", text: "Accounting rules require capex and D&A to be identical", rebuttal: "No accounting rule forces equality. The comparison is an economic steady-state check, and growth businesses may need capex above D&A." },
+            { id: "c", text: "D&A becomes a cash expense in the terminal year", rebuttal: "D&A remains non-cash. Capex is the cash outflow that renews or expands the assets whose cost is depreciated over time." },
+          ], answerId: "a",
+          explanation: "A perpetual forecast must preserve the operating asset base. If capex stays far below D&A while the company grows, the model assumes assets shrink yet output expands forever. Equality is not mandatory, but the relationship must support the terminal growth and return assumptions.",
+        },
+        {
+          id: "dcf-3-q6", kind: "choice", concepts: ["dcf-forecasting", "dcf-ufcf"], difficulty: "advanced",
+          prompt: "A forecast assumes faster revenue growth but lower working capital investment as a percent of sales. What must the analyst do?",
+          options: [
+            { id: "a", text: "Support the efficiency gain with operational evidence such as faster collections, lower inventory days, or better supplier terms" },
+            { id: "b", text: "Accept it automatically because growth always improves working capital", rebuttal: "Growth often consumes working capital. Efficiency can improve, but it requires a specific operating mechanism rather than an automatic assumption." },
+            { id: "c", text: "Remove working capital from UFCF because the ratio is declining", rebuttal: "A lower ratio can still require additional dollars of NWC as revenue grows. The model must calculate the balance and period-to-period change." },
+          ], answerId: "a",
+          explanation: "Working capital assumptions must tell an operating story. A declining NWC-to-sales ratio may be defensible if receivable days, inventory turns, or payment terms improve. Without that evidence, the assumption creates cash by spreadsheet convention rather than business performance.",
+        },
+        {
+          id: "dcf-3-q7", kind: "numeric", concepts: ["dcf-forecasting", "dcf-ufcf"], difficulty: "core",
+          context: "Forecast revenue is $730 and days sales outstanding improves to 40 days. Use a 365-day year.",
+          prompt: "Calculate forecast accounts receivable.", answer: 80, tolerance: 0.01, unit: "$",
+          explanation: "Accounts receivable equals revenue times DSO divided by 365. The calculation is $730 times 40 divided by 365, which equals $80. To obtain the cash-flow effect, compare this ending balance with the prior-year receivable balance.",
+        },
+        {
+          id: "dcf-3-q8", kind: "impact", mode: "direction", concepts: ["dcf-forecasting", "dcf-sensitivity"], difficulty: "advanced",
+          context: "Gross margin increases by 200 basis points. Revenue, operating expenses, D&A, capex, working capital, and WACC remain unchanged.",
+          prompt: "Show the directional impact on the DCF.",
+          lines: [
+            { id: "ebitda", label: "EBITDA", answer: 1 }, { id: "ufcf", label: "UFCF", answer: 1 },
+            { id: "wacc", label: "WACC", answer: 0 }, { id: "ev", label: "Enterprise value", answer: 1 },
+          ],
+          explanation: "A higher gross margin raises EBITDA and EBIT at unchanged revenue and expenses. After operating taxes, the profit increase raises UFCF because reinvestment is held constant. WACC is unchanged, so the higher cash-flow stream increases enterprise value.",
+        },
+        {
+          id: "dcf-3-q9", kind: "numeric", concepts: ["dcf-forecasting", "dcf-ufcf", "dcf-terminal"], difficulty: "advanced",
+          context: "Terminal-year revenue is $1,200. EBITDA margin is 24%, D&A is 4% of revenue, capex is 5%, NWC investment is 2%, and the tax rate is 25%.",
+          prompt: "Calculate terminal-year unlevered free cash flow.", answer: 144, unit: "$",
+          explanation: "EBITDA is $288 and D&A is $48, producing EBIT of $240. NOPAT is $180. Add back $48 of D&A, subtract $60 of capex, and subtract $24 of NWC investment. Terminal-year UFCF is $144 before the next-year growth adjustment used in Gordon growth.",
+        },
+        {
+          id: "dcf-3-q10", kind: "order", concepts: ["dcf-forecasting", "dcf-ufcf"], difficulty: "interview",
+          prompt: "Order the dependencies in a defensible operating forecast.",
+          steps: [
+            { id: "revenue", text: "Forecast revenue from volume, price, customers, or other operating drivers" },
+            { id: "margin", text: "Build gross profit and operating expenses to derive margins" },
+            { id: "assets", text: "Forecast D&A and capex from the operating asset base" },
+            { id: "working", text: "Forecast working capital balances from operating activity" },
+            { id: "tax", text: "Apply normalized operating taxes to EBIT" },
+            { id: "cash", text: "Calculate UFCF and test cash conversion against history and peers" },
+          ],
+          explanation: "A forecast should follow causal relationships rather than independent percentage guesses. Revenue drives operating requirements, margins determine profit, asset and working-capital schedules capture reinvestment, and taxes complete the UFCF build. Cash conversion then tests whether the whole story is plausible.",
+        },
+      ],
+    },
+    {
+      id: "dcf-4", moduleId: "dcf", index: 4, title: "WACC Foundations",
+      summary: "Estimate market-value capital costs and understand why each WACC input belongs.", difficulty: "core",
+      questions: [
+        {
+          id: "dcf-4-q1", kind: "choice", concepts: ["dcf-wacc"], difficulty: "fundamentals",
+          prompt: "Why does WACC use market values rather than book values for capital weights?",
+          options: [
+            { id: "a", text: "Market values reflect the current economic value and required return of each capital claim" },
+            { id: "b", text: "Book values are unavailable for public companies", rebuttal: "Public filings provide book values. The issue is relevance: historical carrying amounts do not represent current investor opportunity costs." },
+            { id: "c", text: "Market values eliminate all volatility from WACC", rebuttal: "Market values can be volatile. They are used because WACC is a current opportunity-cost measure, not because they are mechanically stable." },
+          ], answerId: "a",
+          explanation: "WACC measures the return investors currently require on the capital funding the business. Market values represent the economic weight of those claims today. Book equity can be decades old, affected by accounting policy, or even negative, making it a poor valuation weight.",
+        },
+        {
+          id: "dcf-4-q2", kind: "numeric", concepts: ["dcf-wacc", "dcf-capm"], difficulty: "core",
+          context: "Equity value is $800 and debt is $200. Cost of equity is 11.5%, pre-tax cost of debt is 6%, and the tax rate is 25%.",
+          prompt: "Calculate WACC in percent.", answer: 10.1, tolerance: 0.01, unit: "%",
+          explanation: "Equity contributes 80% times 11.5%, or 9.2%. Debt contributes 20% times 6% times 75%, or 0.9%. Adding the two gives a 10.1% WACC. The debt cost is tax affected because interest deductibility lowers its effective cost to the enterprise.",
+        },
+        {
+          id: "dcf-4-q3", kind: "choice", concepts: ["dcf-wacc", "dcf-taxes"], difficulty: "core",
+          prompt: "Why is the cost of debt multiplied by one minus the tax rate in WACC?",
+          options: [
+            { id: "a", text: "Deductible interest creates a tax shield that reduces debt's effective cost to the company" },
+            { id: "b", text: "Lenders receive interest only after paying the company's taxes", rebuttal: "Lenders receive contractual interest before corporate taxes. The adjustment captures the borrower's tax deduction, not the lender's payment timing." },
+            { id: "c", text: "Debt principal is tax deductible when repaid", rebuttal: "Principal repayment is not a tax-deductible expense. The standard shield comes from deductible interest expense." },
+          ], answerId: "a",
+          explanation: "Interest generally reduces taxable income, so one dollar of pre-tax interest costs less than one dollar after the resulting tax savings. WACC applies the after-tax debt cost because UFCF taxes EBIT before interest and the financing tax shield enters through the discount rate.",
+        },
+        {
+          id: "dcf-4-q4", kind: "numeric", concepts: ["dcf-capm"], difficulty: "core",
+          context: "The risk-free rate is 4.2%, levered beta is 1.10, and the equity risk premium is 5.8%.",
+          prompt: "Calculate cost of equity using CAPM.", answer: 10.58, tolerance: 0.01, unit: "%",
+          explanation: "CAPM gives 4.2% plus 1.10 times 5.8%. The beta-adjusted market premium is 6.38%, so cost of equity is 10.58%. Any size or country premium would be an additional explicit assumption rather than being hidden inside beta.",
+        },
+        {
+          id: "dcf-4-q5", kind: "choice", concepts: ["dcf-capm"], difficulty: "core",
+          prompt: "What maturity should the risk-free rate generally reflect in a DCF?",
+          options: [
+            { id: "a", text: "A long-dated default-free government yield consistent with the long duration of the forecast cash flows" },
+            { id: "b", text: "The overnight policy rate because it is the purest short-term rate", rebuttal: "A DCF contains long-duration cash flows. An overnight rate creates a maturity mismatch and can distort value when the yield curve is not flat." },
+            { id: "c", text: "The company's revolver rate because it is observable", rebuttal: "A corporate borrowing rate includes credit risk and is not risk free. It belongs in cost of debt, not CAPM's base rate." },
+          ], answerId: "a",
+          explanation: "The risk-free input should match the currency and long duration of the valued cash flows. Analysts commonly use a ten-year or longer government yield, then apply all CAPM inputs consistently as spot or normalized assumptions rather than mixing dates.",
+        },
+        {
+          id: "dcf-4-q6", kind: "choice", concepts: ["dcf-capm", "dcf-sensitivity"], difficulty: "advanced",
+          prompt: "What does the equity risk premium measure in CAPM?",
+          options: [
+            { id: "a", text: "The incremental return investors require for broad equity-market risk above a risk-free asset" },
+            { id: "b", text: "The target company's expected earnings growth", rebuttal: "Growth affects forecast cash flows. The equity risk premium is a market-wide required-return input, not a company operating forecast." },
+            { id: "c", text: "The probability that the company defaults on debt", rebuttal: "Default risk influences credit spreads and may affect equity risk, but ERP specifically prices systematic equity-market risk." },
+          ], answerId: "a",
+          explanation: "ERP is the compensation investors demand for holding the diversified equity market rather than a risk-free asset. Beta scales that premium for the company's systematic risk. The chosen ERP must be consistent with the risk-free-rate convention and valuation date.",
+        },
+        {
+          id: "dcf-4-q7", kind: "numeric", concepts: ["dcf-wacc", "dcf-capm"], difficulty: "advanced",
+          context: "Capital consists of $600 equity, $350 debt, and $50 preferred stock. Their costs are 12%, 7%, and 9%. The tax rate is 25%.",
+          prompt: "Weight all three sources of capital. Calculate WACC in percent.", answer: 9.4875, tolerance: 0.01, unit: "%",
+          explanation: "Total capital is $1,000. Equity contributes 60% times 12%, or 7.2%; debt contributes 35% times 7% times 75%, or 1.8375%; preferred contributes 5% times 9%, or 0.45%. Total WACC is 9.4875%, about 9.49%.",
+        },
+        {
+          id: "dcf-4-q8", kind: "impact", mode: "direction", concepts: ["dcf-wacc", "dcf-capm", "dcf-sensitivity"], difficulty: "advanced",
+          context: "The risk-free rate and pre-tax cost of debt each rise 100 basis points. Beta, ERP, capital weights, taxes, and cash flows stay fixed.",
+          prompt: "Show the directional valuation effects.",
+          lines: [
+            { id: "coe", label: "Cost of equity", answer: 1 }, { id: "wacc", label: "WACC", answer: 1 },
+            { id: "pv", label: "Present value of forecast cash flows", answer: -1 }, { id: "ev", label: "Enterprise value", answer: -1 },
+          ],
+          explanation: "CAPM cost of equity rises with the risk-free rate, and the assumed debt repricing raises after-tax cost of debt. Both changes increase WACC. A higher WACC reduces every present value and usually has an especially large effect on terminal value.",
+        },
+        {
+          id: "dcf-4-q9", kind: "numeric", concepts: ["dcf-wacc"], difficulty: "advanced",
+          context: "The capital structure is 75% equity and 25% debt. Cost of equity is 13%, pre-tax cost of debt is 8%, and the tax rate is 25%.",
+          prompt: "With only debt and equity in the structure, calculate WACC in percent.", answer: 11.25, tolerance: 0.01, unit: "%",
+          explanation: "The equity contribution is 75% times 13%, or 9.75%. The debt contribution is 25% times 8% times 75%, or 1.50%. Adding them gives an 11.25% WACC. Using the full 8% debt cost would ignore the modeled interest tax shield.",
+        },
+        {
+          id: "dcf-4-q10", kind: "order", concepts: ["dcf-wacc", "dcf-capm"], difficulty: "interview",
+          prompt: "Order the work required to calculate a public company's WACC.",
+          steps: [
+            { id: "capital", text: "Measure market values of equity, debt, and other permanent capital" },
+            { id: "equity", text: "Estimate cost of equity from risk-free rate, beta, and equity risk premium" },
+            { id: "debt", text: "Estimate current pre-tax cost of debt from yield or credit pricing" },
+            { id: "tax", text: "Apply the marginal tax rate to deductible debt cost" },
+            { id: "weights", text: "Weight each capital cost by its market-value share" },
+            { id: "check", text: "Compare the result with peers, capital structure, and business risk" },
+          ],
+          explanation: "WACC combines current market opportunity costs, not accounting artifacts. The process separately estimates each claimant's required return, tax affects only deductible debt cost, and market-value weights combine the pieces. Peer and business-risk checks catch implausible outputs.",
+        },
+      ],
+    },
+    {
+      id: "dcf-5", moduleId: "dcf", index: 5, title: "Beta and Capital Structure",
+      summary: "Separate business risk from leverage and build a target capital structure for WACC.", difficulty: "advanced",
+      questions: [
+        {
+          id: "dcf-5-q1", kind: "choice", concepts: ["dcf-capm"], difficulty: "core",
+          prompt: "What risk does beta measure in the CAPM framework?",
+          options: [
+            { id: "a", text: "Sensitivity of the stock's returns to systematic equity-market movements" },
+            { id: "b", text: "The total volatility of every company-specific event", rebuttal: "CAPM assumes diversified investors can eliminate idiosyncratic risk. Beta focuses on the systematic portion that cannot be diversified away." },
+            { id: "c", text: "The probability that the company's bonds default", rebuttal: "Default probability is a credit-risk measure. It may influence equity risk indirectly, but it is not the definition of beta." },
+          ], answerId: "a",
+          explanation: "A beta of 1.0 indicates market-level systematic sensitivity, above 1.0 indicates greater sensitivity, and below 1.0 indicates less. Observed levered beta combines the risk of the company's operations with the amplification created by financial leverage.",
+        },
+        {
+          id: "dcf-5-q2", kind: "numeric", concepts: ["dcf-capm"], difficulty: "core",
+          context: "A comparable company has a levered beta of 1.35, debt-to-equity of 40%, and a 25% tax rate. Use the standard Hamada formula.",
+          prompt: "Calculate the comparable company's unlevered beta.", answer: 1.03846, tolerance: 0.01,
+          explanation: "Unlevered beta equals 1.35 divided by 1 plus 75% times 40%. The denominator is 1.30, so unlevered beta is approximately 1.038. This removes the comparable's financing amplification and leaves an estimate of operating business risk.",
+        },
+        {
+          id: "dcf-5-q3", kind: "numeric", concepts: ["dcf-capm"], difficulty: "core",
+          context: "Median peer unlevered beta is 0.90. The target debt-to-equity ratio is 60% and its tax rate is 25%.",
+          prompt: "Calculate the target's relevered beta.", answer: 1.305, tolerance: 0.01,
+          explanation: "Relevered beta equals 0.90 times 1 plus 75% times 60%. The leverage factor is 1.45, giving a target beta of 1.305. This adds the target capital structure's financing risk to the peer-derived operating risk.",
+        },
+        {
+          id: "dcf-5-q4", kind: "choice", concepts: ["dcf-wacc", "dcf-capm"], difficulty: "advanced",
+          prompt: "When is a target capital structure preferable to the current capital structure in WACC?",
+          options: [
+            { id: "a", text: "When current leverage is temporarily distorted and management or peers support a sustainable long-run financing mix" },
+            { id: "b", text: "Whenever a target structure produces a lower WACC", rebuttal: "Choosing weights to maximize valuation is circular. The target must be supported by financing capacity, policy, and comparable business risk." },
+            { id: "c", text: "Only when the company has no debt outstanding", rebuttal: "Target weights can be relevant for overlevered, underlevered, recently transacted, or privately held companies, not only debt-free ones." },
+          ], answerId: "a",
+          explanation: "WACC should reflect the capital structure expected to finance the business over the valuation horizon. Current leverage may be temporarily abnormal after an acquisition, recapitalization, or deleveraging plan. A target is defensible only when tied to sustainable financing policy and peer evidence.",
+        },
+        {
+          id: "dcf-5-q5", kind: "choice", concepts: ["dcf-wacc"], difficulty: "advanced",
+          prompt: "How should perpetual preferred stock normally enter WACC?",
+          options: [
+            { id: "a", text: "As a separate market-value capital component weighted by its current required return" },
+            { id: "b", text: "As debt with an automatic corporate tax shield", rebuttal: "Preferred dividends are generally not tax deductible to the issuer, so applying the debt tax shield would understate its effective cost." },
+            { id: "c", text: "As common equity because both receive dividends", rebuttal: "Preferred stock has a distinct senior claim and required return. Combining it with common equity obscures the capital costs and weights." },
+          ], answerId: "a",
+          explanation: "Preferred stock is neither conventional debt nor common equity for WACC purposes. Its market value receives a separate weight, and its cost is generally the preferred dividend divided by current preferred value without a corporate tax adjustment.",
+        },
+        {
+          id: "dcf-5-q6", kind: "choice", concepts: ["dcf-capm"], difficulty: "advanced",
+          prompt: "How do you estimate beta for a private company with no traded share-price history?",
+          options: [
+            { id: "a", text: "Unlever public peer betas, select a representative central estimate, and relever it at the target capital structure" },
+            { id: "b", text: "Assume beta is zero because the stock does not trade", rebuttal: "Lack of a quoted price does not eliminate systematic operating risk. It only prevents direct regression from the target's own returns." },
+            { id: "c", text: "Use the interest rate on the company's bank loan as beta", rebuttal: "A loan rate reflects credit risk, collateral, and terms. Beta is an equity-market sensitivity and requires a different estimation process." },
+          ], answerId: "a",
+          explanation: "Comparable-company beta analysis transfers observable public-market information to a private target. Unlevering removes each peer's financing choice, the peer median reduces noise, and relevering applies the target's sustainable leverage before CAPM estimates cost of equity.",
+        },
+        {
+          id: "dcf-5-q7", kind: "order", concepts: ["dcf-capm", "dcf-wacc"], difficulty: "advanced",
+          prompt: "Order the comparable-company beta procedure for a private target.",
+          steps: [
+            { id: "peers", text: "Select public peers with similar operating risk" },
+            { id: "observe", text: "Collect each peer's levered beta, debt, equity value, and tax rate" },
+            { id: "unlever", text: "Unlever each beta using that peer's own capital structure" },
+            { id: "central", text: "Select a median or otherwise representative unlevered beta" },
+            { id: "relever", text: "Relever the selected beta at the target capital structure" },
+            { id: "capm", text: "Use the target beta in CAPM to estimate cost of equity" },
+          ],
+          explanation: "The process isolates operating risk before transferring it across companies. Using each peer's capital structure prevents financing differences from contaminating the business-risk estimate, while relevering makes the final beta consistent with the target weights used in WACC.",
+        },
+        {
+          id: "dcf-5-q8", kind: "numeric", concepts: ["dcf-capm"], difficulty: "advanced",
+          context: "A peer has levered beta of 1.50, debt of $300, equity value of $700, and a 25% tax rate.",
+          prompt: "Calculate the peer's unlevered beta.", answer: 1.13514, tolerance: 0.01,
+          explanation: "Debt-to-equity is 300 divided by 700, or 42.86%. The unlevering denominator is 1 plus 75% times 42.86%, or 1.3214. Dividing 1.50 by 1.3214 gives an unlevered beta of approximately 1.135.",
+        },
+        {
+          id: "dcf-5-q9", kind: "impact", mode: "direction", concepts: ["dcf-capm", "dcf-wacc", "dcf-sensitivity"], difficulty: "interview",
+          context: "The target adopts substantially higher leverage, and the added debt materially increases financial distress risk. Operating risk is unchanged.",
+          prompt: "Show the directional effects of the riskier capital structure.",
+          lines: [
+            { id: "beta", label: "Levered beta", answer: 1 }, { id: "coe", label: "Cost of equity", answer: 1 },
+            { id: "cod", label: "Pre-tax cost of debt", answer: 1 }, { id: "distress", label: "Financial distress risk", answer: 1 },
+          ],
+          explanation: "More leverage concentrates operating risk on a smaller equity base, which raises levered beta and cost of equity. Once leverage is high enough to increase distress risk, lenders also demand a wider spread. Cheap debt is not infinitely value creating because both capital costs reprice.",
+        },
+        {
+          id: "dcf-5-q10", kind: "numeric", concepts: ["dcf-wacc", "dcf-capm"], difficulty: "interview",
+          context: "Target capital is $500 equity, $400 debt, and $100 preferred. Costs are 14%, 8%, and 10%, and the tax rate is 25%.",
+          prompt: "Calculate target WACC in percent.", answer: 10.4, tolerance: 0.01, unit: "%",
+          explanation: "The total is $1,000. Equity contributes 50% times 14%, or 7%; debt contributes 40% times 8% times 75%, or 2.4%; preferred contributes 10% times 10%, or 1%. The target WACC is therefore 10.4%.",
+        },
+      ],
+    },
+    {
+      id: "dcf-6", moduleId: "dcf", index: 6, title: "Terminal Value",
+      summary: "Value the post-forecast period with sustainable economics and reconcile both methods.", difficulty: "advanced",
+      questions: [
+        {
+          id: "dcf-6-q1", kind: "choice", concepts: ["dcf-terminal"], difficulty: "core",
+          prompt: "What are the two standard methods for calculating terminal value?",
+          options: [
+            { id: "a", text: "Perpetuity growth applied to normalized UFCF, and an exit multiple applied to a terminal financial metric" },
+            { id: "b", text: "Precedent transactions and sum-of-the-parts valuation", rebuttal: "Those are separate valuation methodologies. They may provide cross-checks, but neither is the standard terminal-value formula inside a DCF." },
+            { id: "c", text: "Book value and liquidation value in every going-concern DCF", rebuttal: "Those methods may matter in distress or asset valuation, but a normal going-concern DCF uses perpetuity growth or an exit multiple." },
+          ], answerId: "a",
+          explanation: "Gordon growth capitalizes next-period UFCF at WACC minus perpetual growth. The exit-multiple method applies a selected market multiple to a terminal metric such as EBITDA. Analysts often calculate one as the primary method and use the other as an economic cross-check.",
+        },
+        {
+          id: "dcf-6-q2", kind: "numeric", concepts: ["dcf-terminal"], difficulty: "core",
+          context: "Final-year UFCF is $125, WACC is 9%, and perpetual growth is 3%.",
+          prompt: "Calculate terminal value using Gordon growth.", answer: 2145.83, tolerance: 0.02, unit: "$",
+          explanation: "Next-year UFCF is $125 times 1.03, or $128.75. Divide that by 9% minus 3%, a 6% capitalization spread. Terminal value is $2,145.83 at the end of the final explicit year and still must be discounted to the valuation date.",
+        },
+        {
+          id: "dcf-6-q3", kind: "choice", concepts: ["dcf-terminal", "dcf-sensitivity"], difficulty: "advanced",
+          prompt: "What normally constrains a defensible perpetual growth rate?",
+          options: [
+            { id: "a", text: "Long-run nominal economic growth in the cash flow's currency and market" },
+            { id: "b", text: "The company's fastest historical revenue-growth year", rebuttal: "A peak historical year is not sustainable forever. Perpetual growth must fit a mature company and the economy that ultimately supports it." },
+            { id: "c", text: "Any rate below WACC, regardless of economics", rebuttal: "The formula is mathematically defined when growth is below WACC, but many such rates remain economically impossible or unsupported." },
+          ], answerId: "a",
+          explanation: "A company cannot grow faster than its economy forever without eventually becoming implausibly large. Perpetual growth is therefore usually anchored to long-run inflation and real economic growth, adjusted for the company's mature market, currency, and competitive position.",
+        },
+        {
+          id: "dcf-6-q4", kind: "numeric", concepts: ["dcf-terminal"], difficulty: "core",
+          context: "Terminal-year EBITDA is $240 and the selected exit multiple is 8.5 times.",
+          prompt: "Calculate terminal enterprise value.", answer: 2040, unit: "$",
+          explanation: "The exit-multiple terminal value is $240 times 8.5, or $2,040. The value sits at the date of the terminal metric and must be discounted back. The selected multiple should reflect mature growth, margins, returns, and market conditions rather than simply copying today's multiple.",
+        },
+        {
+          id: "dcf-6-q5", kind: "choice", concepts: ["dcf-terminal", "dcf-sensitivity"], difficulty: "advanced",
+          prompt: "How do you cross-check an exit-multiple terminal value most effectively?",
+          options: [
+            { id: "a", text: "Solve for the perpetual growth rate implied by that terminal value and test whether it is economically credible" },
+            { id: "b", text: "Require terminal value to be less than half of enterprise value", rebuttal: "Terminal value often represents more than half of DCF enterprise value. Its share is a risk indicator, not a universal pass-fail rule." },
+            { id: "c", text: "Set the exit multiple equal to the entry multiple without further analysis", rebuttal: "A flat multiple may be a case assumption, but it does not test whether terminal growth, margins, and returns support that valuation." },
+          ], answerId: "a",
+          explanation: "The two terminal methods can be translated into each other. An exit multiple that implies an implausibly high perpetual growth rate is aggressive even if it resembles current trading. The reverse check also converts Gordon growth into an implied terminal multiple for peer comparison.",
+        },
+        {
+          id: "dcf-6-q6", kind: "choice", concepts: ["dcf-terminal", "dcf-forecasting"], difficulty: "advanced",
+          prompt: "Why must the final explicit forecast year be normalized before calculating terminal value?",
+          options: [
+            { id: "a", text: "Terminal value capitalizes that year's economics into perpetuity, so temporary margins or reinvestment would be repeated forever" },
+            { id: "b", text: "Normalization guarantees the highest possible valuation", rebuttal: "Normalization should produce sustainable economics, which may raise or lower value. It is not a tool for maximizing the output." },
+            { id: "c", text: "The terminal formula automatically corrects unusual final-year results", rebuttal: "The formulas accept whatever input they receive. A one-time margin spike or capex trough is capitalized unless the analyst normalizes it first." },
+          ], answerId: "a",
+          explanation: "Terminal value often drives most of enterprise value, so a temporary final-year condition becomes a large permanent error. Analysts should normalize growth, margins, taxes, capex, D&A, and working capital so the terminal cash flow can support the assumed perpetual growth.",
+        },
+        {
+          id: "dcf-6-q7", kind: "numeric", concepts: ["dcf-terminal"], difficulty: "advanced",
+          context: "Terminal value is $1,500, next-year UFCF is $90, and WACC is 9%.",
+          prompt: "Calculate the implied perpetual growth rate in percent.", answer: 3, tolerance: 0.01, unit: "%",
+          explanation: "Rearrange terminal value equals next-year UFCF divided by WACC minus growth. Growth equals WACC minus next-year UFCF divided by terminal value: 9% minus $90 divided by $1,500, which is 9% minus 6%, or 3%.",
+        },
+        {
+          id: "dcf-6-q8", kind: "impact", mode: "direction", concepts: ["dcf-terminal", "dcf-sensitivity"], difficulty: "advanced",
+          context: "WACC increases while perpetual growth, terminal cash flow, and every explicit forecast remain unchanged.",
+          prompt: "Show the directional effect on terminal and enterprise value.",
+          lines: [
+            { id: "spread", label: "WACC minus perpetual growth", answer: 1 },
+            { id: "tv", label: "Terminal value at the horizon", answer: -1 },
+            { id: "pvtv", label: "Present value of terminal value", answer: -1 },
+            { id: "ev", label: "Enterprise value", answer: -1 },
+          ],
+          explanation: "A higher WACC widens the Gordon-growth denominator and lowers terminal value at the horizon. It also applies a larger discount factor when bringing that lower value back to today. This dual effect makes long-duration DCF outputs highly sensitive to WACC.",
+        },
+        {
+          id: "dcf-6-q9", kind: "numeric", concepts: ["dcf-terminal", "dcf-discounting"], difficulty: "advanced",
+          context: "Terminal value is $1,800 at the end of year 5 and WACC is 9.5%. Use end-of-year discounting.",
+          prompt: "Calculate the present value of terminal value.", answer: 1143.4, tolerance: 2, unit: "$",
+          explanation: "Discount the horizon value for five periods: $1,800 divided by 1.095 to the fifth power. The discount factor is approximately 1.574, producing present value near $1,143. The terminal value is not a present value until this final discounting step is complete.",
+        },
+        {
+          id: "dcf-6-q10", kind: "model", concepts: ["dcf-terminal", "dcf-forecasting", "dcf-ufcf"], difficulty: "interview",
+          context: "Terminal revenue is $1,000, EBITDA is $250, D&A is $40, capex is $50, NWC investment is $15, tax is 25%, WACC is 9.5%, and growth is 3%.",
+          prompt: "Complete the normalized Gordon-growth terminal model.", unit: "$",
+          sections: [
+            { id: "cash", title: "Terminal Cash Flow", lines: [
+              { id: "ebit", label: "EBIT", response: "value", answer: 210 },
+              { id: "nopat", label: "NOPAT", response: "value", answer: 157.5 },
+              { id: "ufcf", label: "Terminal-year UFCF", response: "value", answer: 132.5 },
+            ] },
+            { id: "value", title: "Terminal Value", lines: [
+              { id: "next", label: "Next-year UFCF", response: "value", answer: 136.475, tolerance: 0.01 },
+              { id: "tv", label: "Gordon-growth terminal value", response: "value", answer: 2099.62, tolerance: 0.05 },
+              { id: "multiple", label: "Implied terminal EBITDA multiple", response: "value", answer: 8.398, tolerance: 0.02, unit: "x" },
+            ] },
+          ],
+          explanation: "EBIT is $210 and NOPAT is $157.50. Adding back $40 of D&A, then subtracting $50 of capex and $15 of NWC investment gives $132.50 of UFCF. Growing it 3% and dividing by the 6.5% spread gives $2,099.62, or about 8.4 times terminal EBITDA.",
+        },
+      ],
+    },
+    {
+      id: "dcf-7", moduleId: "dcf", index: 7, title: "Discounting Conventions",
+      summary: "Place each cash flow correctly in time using end-year, mid-year, and stub-period methods.", difficulty: "advanced",
+      questions: [
+        {
+          id: "dcf-7-q1", kind: "choice", concepts: ["dcf-discounting"], difficulty: "core",
+          prompt: "What economic assumption does the mid-year convention make?",
+          options: [
+            { id: "a", text: "Annual cash flow is generated evenly through the year rather than entirely on the final day" },
+            { id: "b", text: "Every forecast year contains only six months of operations", rebuttal: "The forecast still represents a full year of cash generation. Only the average receipt date moves to the middle of that year." },
+            { id: "c", text: "The company's fiscal year must end in June", rebuttal: "Mid-year convention is a timing approximation independent of the fiscal-year month. It can be applied to any annual forecast." },
+          ], answerId: "a",
+          explanation: "Real companies collect and spend cash throughout the year. Mid-year convention approximates the average cash flow as arriving halfway through each period, so year-one cash is discounted by 0.5 periods, year two by 1.5, and so on.",
+        },
+        {
+          id: "dcf-7-q2", kind: "numeric", concepts: ["dcf-discounting"], difficulty: "core",
+          context: "A $150 cash flow arrives at the end of year 3 and WACC is 10%.",
+          prompt: "Calculate its present value.", answer: 112.7, tolerance: 0.05, unit: "$",
+          explanation: "Present value is $150 divided by 1.10 cubed. The denominator is 1.331, so present value is approximately $112.70. The three-period exponent follows directly from the cash flow's end-of-year-three timing relative to today.",
+        },
+        {
+          id: "dcf-7-q3", kind: "numeric", concepts: ["dcf-discounting"], difficulty: "core",
+          context: "Year-one UFCF is $100 and WACC is 12%. Apply mid-year convention.",
+          prompt: "Calculate the present value of year-one UFCF.", answer: 94.49, tolerance: 0.05, unit: "$",
+          explanation: "Mid-year convention discounts the first annual cash flow by 0.5 periods. Present value is $100 divided by 1.12 to the 0.5 power, or approximately $94.49. End-of-year convention would discount a full period and produce only $89.29.",
+        },
+        {
+          id: "dcf-7-q4", kind: "choice", concepts: ["dcf-discounting"], difficulty: "advanced",
+          prompt: "Why is a stub period needed when the valuation date falls between fiscal year ends?",
+          options: [
+            { id: "a", text: "The first forecast cash flow is not exactly one year away, so the discount exponent must reflect the actual fraction of a year" },
+            { id: "b", text: "It changes the company's fiscal year to match the calendar year", rebuttal: "A stub adjusts valuation timing without changing the reporting calendar. Fiscal periods and discount periods can remain different." },
+            { id: "c", text: "It removes the need to forecast the next fiscal year", rebuttal: "The next fiscal year still requires a forecast. The stub determines how much of that period remains and when its cash is valued." },
+          ], answerId: "a",
+          explanation: "A DCF should measure time from the valuation date, not automatically from the latest fiscal year end. If the first forecast date is three, nine, or fifteen months away, the exponent should reflect that distance, often combined with a mid-period assumption for cash generated during the stub.",
+        },
+        {
+          id: "dcf-7-q5", kind: "choice", concepts: ["dcf-discounting", "dcf-terminal"], difficulty: "advanced",
+          prompt: "Under a consistent annual mid-year convention, how is terminal value commonly discounted?",
+          options: [
+            { id: "a", text: "Using the final explicit year's mid-year exponent, such as year count minus 0.5" },
+            { id: "b", text: "It is never discounted because it already represents a present value", rebuttal: "Terminal value is calculated at the forecast horizon. It must still be brought from that future date to the valuation date." },
+            { id: "c", text: "Using one more full year than the final explicit cash flow", rebuttal: "That delays the terminal value unnecessarily and conflicts with the convention used for the explicit-period cash flows." },
+          ], answerId: "a",
+          explanation: "A standard implementation discounts terminal value with the same final mid-year exponent used for the last annual cash flow, often n minus 0.5. The exact convention should be stated and applied consistently because a half-period difference can materially affect value.",
+        },
+        {
+          id: "dcf-7-q6", kind: "numeric", concepts: ["dcf-discounting"], difficulty: "advanced",
+          context: "A $120 cash flow is expected 15 months from the valuation date. WACC is 8% and fractional-period discounting is used.",
+          prompt: "Calculate the present value of the cash flow.", answer: 109, tolerance: 0.1, unit: "$",
+          explanation: "Fifteen months equals 1.25 years. Present value is $120 divided by 1.08 to the 1.25 power, which is approximately $109. This fractional exponent places the cash flow at its actual expected date instead of forcing it into a one-year or two-year bucket.",
+        },
+        {
+          id: "dcf-7-q7", kind: "order", concepts: ["dcf-discounting", "dcf-framework"], difficulty: "advanced",
+          prompt: "Order the steps for assigning discount periods in a calendarized DCF.",
+          steps: [
+            { id: "date", text: "Set the valuation date and each forecast cash-flow date" },
+            { id: "fraction", text: "Measure the year fraction between the valuation date and each cash-flow date" },
+            { id: "convention", text: "Apply the chosen end-year or mid-year timing convention consistently" },
+            { id: "factor", text: "Calculate each discount factor using WACC and its period" },
+            { id: "terminal", text: "Place terminal value at the matching forecast horizon" },
+            { id: "audit", text: "Confirm no stub cash flow is omitted or counted twice" },
+          ],
+          explanation: "Discounting begins with dates, not row numbers. Actual year fractions establish timing, the chosen convention positions annual cash generation, and terminal value must share the same horizon. The final audit prevents common stub errors such as valuing already elapsed cash or omitting a partial period.",
+        },
+        {
+          id: "dcf-7-q8", kind: "impact", mode: "direction", concepts: ["dcf-discounting", "dcf-sensitivity"], difficulty: "advanced",
+          context: "A model changes from end-of-year to mid-year discounting. Forecast cash flows, WACC, terminal assumptions, and all other inputs remain unchanged.",
+          prompt: "Show the directional impact of the convention change.",
+          lines: [
+            { id: "period", label: "Average discount period", answer: -1 },
+            { id: "explicit", label: "PV of explicit UFCF", answer: 1 },
+            { id: "terminal", label: "PV of terminal value", answer: 1 },
+            { id: "ev", label: "Enterprise value", answer: 1 },
+          ],
+          explanation: "Mid-year convention shortens each annual discount period by half a year. Earlier assumed receipt raises the present value of explicit cash flows and, under the consistent terminal treatment, terminal value as well. Enterprise value therefore increases without any change in operating performance.",
+        },
+        {
+          id: "dcf-7-q9", kind: "numeric", concepts: ["dcf-discounting", "dcf-terminal"], difficulty: "advanced",
+          context: "End-of-year UFCF is $80, $95, and $110 in years 1 through 3. Terminal value is $1,000 at the end of year 3. WACC is 10%.",
+          prompt: "Calculate enterprise value from these cash flows.", answer: 985.2, tolerance: 0.2, unit: "$",
+          explanation: "Discount $80 by 1.10, $95 by 1.10 squared, and the combined $1,110 year-three UFCF plus terminal value by 1.10 cubed. The present values are about $72.73, $78.51, and $833.96, totaling approximately $985.20.",
+        },
+        {
+          id: "dcf-7-q10", kind: "model", concepts: ["dcf-discounting"], difficulty: "interview",
+          context: "UFCF is $100, $115, and $130 in years 1 through 3. WACC is 10%. Use mid-year convention.",
+          prompt: "Complete the explicit-period present-value schedule.", unit: "$",
+          sections: [
+            { id: "periods", title: "Discount Periods", lines: [
+              { id: "p1", label: "Year 1 period", response: "value", answer: 0.5, unit: "years" },
+              { id: "p2", label: "Year 2 period", response: "value", answer: 1.5, unit: "years" },
+              { id: "p3", label: "Year 3 period", response: "value", answer: 2.5, unit: "years" },
+            ] },
+            { id: "values", title: "Present Values", lines: [
+              { id: "pv1", label: "PV of year 1 UFCF", response: "value", answer: 95.35, tolerance: 0.1 },
+              { id: "pv2", label: "PV of year 2 UFCF", response: "value", answer: 99.68, tolerance: 0.1 },
+              { id: "pv3", label: "PV of year 3 UFCF", response: "value", answer: 102.53, tolerance: 0.1 },
+              { id: "total", label: "Total PV of explicit UFCF", response: "value", answer: 297.56, tolerance: 0.2 },
+            ] },
+          ],
+          explanation: "Mid-year exponents are 0.5, 1.5, and 2.5. Dividing each UFCF by 1.10 to its exponent produces present values of about $95.35, $99.68, and $102.53. Their sum is approximately $297.56 before adding any discounted terminal value.",
+        },
+      ],
+    },
+    {
+      id: "dcf-8", moduleId: "dcf", index: 8, title: "Enterprise to Equity Value",
+      summary: "Reconcile operating value to common shareholders and calculate a fully diluted share price.", difficulty: "advanced",
+      questions: [
+        {
+          id: "dcf-8-q1", kind: "choice", concepts: ["dcf-bridge"], difficulty: "core",
+          prompt: "Why is net debt subtracted from enterprise value to reach equity value?",
+          options: [
+            { id: "a", text: "Enterprise value includes operations available to lenders and shareholders, so debt claims are removed and excess cash is added" },
+            { id: "b", text: "Debt is an operating expense already deducted from UFCF", rebuttal: "UFCF excludes interest and principal payments. Debt remains a financing claim that must be removed in the enterprise-to-equity bridge." },
+            { id: "c", text: "Cash always reduces the value available to shareholders", rebuttal: "Non-operating excess cash belongs to equity holders and is added. Only cash required in operations may already be reflected in enterprise value." },
+          ], answerId: "a",
+          explanation: "A DCF-based enterprise figure captures the operating business before value is divided among capital providers. Debt holders have a senior claim, while excess cash is a non-operating asset available to common owners. Removing debt and restoring cash isolates the residual common equity claim.",
+        },
+        {
+          id: "dcf-8-q2", kind: "numeric", concepts: ["dcf-bridge"], difficulty: "core",
+          context: "Enterprise value is $2,000, debt is $500, and excess cash is $120. There are no other bridge items.",
+          prompt: "With no bridge items beyond debt and excess cash, calculate common equity value.", answer: 1620, unit: "$",
+          explanation: "Common equity value equals $2,000 of enterprise value minus $500 of debt plus $120 of excess cash, or $1,620. This simple net-debt bridge assumes there are no preferred claims, leases, noncontrolling interests, investments, or pension adjustments.",
+        },
+        {
+          id: "dcf-8-q3", kind: "choice", concepts: ["dcf-bridge"], difficulty: "advanced",
+          prompt: "Why is noncontrolling interest usually subtracted in the enterprise-to-equity bridge?",
+          options: [
+            { id: "a", text: "Consolidated operating results include subsidiaries not wholly owned by the parent, so the outside owners' claim must be removed" },
+            { id: "b", text: "It is part of the parent's common share count", rebuttal: "Noncontrolling owners hold equity in a subsidiary, not shares of the parent. Their claim is separate from parent common equity." },
+            { id: "c", text: "It represents cash that cannot be used in operations", rebuttal: "Noncontrolling interest is an ownership claim, not a cash balance. The adjustment aligns consolidated cash flow with parent ownership." },
+          ], answerId: "a",
+          explanation: "If the forecast includes 100% of a consolidated subsidiary's UFCF, enterprise value includes 100% of that subsidiary. The portion owned by outside investors does not belong to the parent's common shareholders, so noncontrolling interest is subtracted in the bridge.",
+        },
+        {
+          id: "dcf-8-q4", kind: "choice", concepts: ["dcf-bridge", "dcf-framework"], difficulty: "advanced",
+          prompt: "When should cash be added to enterprise value in the equity bridge?",
+          options: [
+            { id: "a", text: "When it is non-operating or excess cash not required to generate the forecast UFCF" },
+            { id: "b", text: "Always add every dollar of reported cash without analysis", rebuttal: "Some minimum cash is required to operate and may already support forecast cash flow. Adding it separately can double count operating value." },
+            { id: "c", text: "Never add cash because enterprise value already includes all assets", rebuttal: "A DCF of operations generally excludes returns on excess cash. That non-operating asset must be added to reach total common equity value." },
+          ], answerId: "a",
+          explanation: "The bridge should add assets whose cash flows were excluded from enterprise value. Excess cash and nonconsolidated investments commonly qualify. Required operating cash may already be embedded in the operating forecast, so analysts should avoid adding it twice.",
+        },
+        {
+          id: "dcf-8-q5", kind: "numeric", concepts: ["dcf-bridge"], difficulty: "advanced",
+          context: "The company has 10 million in-the-money options with a $20 strike price. The share price is $50. Use the treasury stock method.",
+          prompt: "Calculate incremental diluted shares in millions.", answer: 6, tolerance: 0.01, unit: "shares",
+          explanation: "Exercise creates 10 million shares and $200 million of proceeds. At $50 per share, those proceeds repurchase 4 million shares. Net incremental dilution is therefore 6 million shares. The method captures only the value transferred by in-the-money options.",
+        },
+        {
+          id: "dcf-8-q6", kind: "choice", concepts: ["dcf-bridge"], difficulty: "advanced",
+          prompt: "How should an in-the-money convertible security be handled in an implied share-price bridge?",
+          options: [
+            { id: "a", text: "Apply a consistent if-converted treatment, adding conversion shares and avoiding a second subtraction of the converted claim" },
+            { id: "b", text: "Subtract the convertible as debt and also add all conversion shares", rebuttal: "That double counts the security by treating it as both an outstanding debt claim and converted equity in the same case." },
+            { id: "c", text: "Ignore it because conversion has not occurred yet", rebuttal: "An in-the-money convertible can dilute current common value. The bridge should reflect the economically relevant conversion scenario." },
+          ], answerId: "a",
+          explanation: "The numerator and denominator must describe the same capital structure. Under if-converted treatment, remove the converted debt claim from bridge deductions and add the conversion shares. If conversion is not assumed, retain the claim and do not add those shares.",
+        },
+        {
+          id: "dcf-8-q7", kind: "numeric", concepts: ["dcf-bridge"], difficulty: "advanced",
+          context: "Enterprise value is $2,400. Add $150 cash and $40 investments. Subtract $600 debt, $80 lease liabilities, and $70 noncontrolling interest.",
+          prompt: "Work through the full bridge, including leases and noncontrolling interest, to calculate common equity value.", answer: 1840, unit: "$",
+          explanation: "Start with $2,400, add $190 of non-operating assets, and subtract $750 of debt-like and outside-owner claims. Common equity value is $1,840. Each item should be included only if its associated cash flow is not already captured in enterprise value.",
+        },
+        {
+          id: "dcf-8-q8", kind: "impact", mode: "value", concepts: ["dcf-bridge"], difficulty: "advanced",
+          context: "Enterprise value is $1,500, debt is $400, cash is $100, preferred stock is $50, noncontrolling interest is $30, and diluted shares are 56.",
+          prompt: "Complete the equity bridge and implied price.", unit: "$",
+          lines: [
+            { id: "netdebt", label: "Net debt", answer: 300 },
+            { id: "equity", label: "Common equity value", answer: 1120 },
+            { id: "price", label: "Implied value per diluted share", answer: 20 },
+          ],
+          explanation: "Net debt is $400 minus $100, or $300. Common equity value is $1,500 minus $300 minus $50 of preferred and $30 of noncontrolling interest, which equals $1,120. Dividing by 56 diluted shares gives $20 per share.",
+        },
+        {
+          id: "dcf-8-q9", kind: "model", concepts: ["dcf-bridge"], difficulty: "interview",
+          context: "DCF enterprise value is $3,000. Cash is $180, investments are $70, debt is $750, leases are $90, preferred is $60, and noncontrolling interest is $50.",
+          prompt: "Complete the enterprise-to-common-equity bridge.", unit: "$",
+          sections: [
+            { id: "assets", title: "Non-operating Assets", lines: [
+              { id: "cash", label: "Cash added", response: "value", answer: 180 },
+              { id: "investments", label: "Investments added", response: "value", answer: 70 },
+              { id: "gross", label: "Value before claims", response: "value", answer: 3250 },
+            ] },
+            { id: "claims", title: "Claims and Equity", lines: [
+              { id: "claimsTotal", label: "Total claims subtracted", response: "value", answer: 950 },
+              { id: "equityValue", label: "Common equity value", response: "value", answer: 2300 },
+            ] },
+          ],
+          explanation: "Add $180 of cash and $70 of investments to $3,000 of enterprise value, producing $3,250 before claims. Debt, leases, preferred, and noncontrolling interest total $950. Subtracting those claims leaves $2,300 for common shareholders.",
+        },
+        {
+          id: "dcf-8-q10", kind: "numeric", concepts: ["dcf-bridge"], difficulty: "interview",
+          context: "Common equity value is $2,300. Basic shares are 100 million, options add 6 million shares, and restricted units add 4 million shares.",
+          prompt: "Calculate implied value per diluted share.", answer: 20.91, tolerance: 0.02, unit: "$",
+          explanation: "Diluted shares are 100 plus 6 plus 4, or 110 million. Dividing $2,300 million of common equity value by 110 million shares gives approximately $20.91 per share. Using basic shares would overstate value by ignoring known dilution.",
+        },
+      ],
+    },
+    {
+      id: "dcf-9", moduleId: "dcf", index: 9,
+      title: "Sensitivity and Special Situations",
+      summary: "Test how far the answer moves, then adjust the method for private and cyclical businesses.",
       difficulty: "advanced",
       questions: [
         {
-          id: "dcf-3-q1",
-          kind: "numeric",
-          concepts: ["dcf-terminal"],
-          difficulty: "core",
-          context:
-            "Final year unlevered free cash flow $100. WACC 10%. Perpetuity growth rate 2.5%.",
-          prompt: "What is terminal value using the Gordon growth method?",
-          answer: 1366.67,
-          tolerance: 1,
-          unit: "$",
-          explanation:
-            "TV = FCF × (1 + g) / (WACC − g) = 100 × 1.025 / (0.10 − 0.025) = 102.5 / 0.075 = 1,366.7. The most common error is forgetting to grow the final year cash flow by one period before capitalizing it. Note also that this terminal value sits at the end of the final year and still needs discounting back.",
-          hint: "Grow the cash flow one year forward before dividing.",
-        },
-        {
-          id: "dcf-3-q2",
-          kind: "choice",
-          concepts: ["dcf-terminal"],
-          difficulty: "advanced",
-          prompt:
-            "What is the upper bound on a defensible perpetuity growth rate, and why?",
+          id: "dcf-9-q1", kind: "choice", concepts: ["dcf-sensitivity"], difficulty: "core",
+          prompt: "What is a sensitivity table in a discounted cash flow actually reporting?",
           options: [
-            {
-              id: "a",
-              text: "Roughly long-run GDP growth or inflation, a company growing faster forever would eventually become the entire economy",
-            },
-            {
-              id: "b",
-              text: "The company's historical revenue growth rate",
-              rebuttal:
-                "Historical growth is usually far above what is sustainable in perpetuity. Perpetuity means literally forever.",
-            },
-            {
-              id: "c",
-              text: "WACC minus one percent, to keep the formula stable",
-              rebuttal:
-                "The formula does break down as g approaches WACC, but that is a mathematical constraint. The economic constraint binds much earlier.",
-            },
+            { id: "a", text: "The range of values produced when the two most uncertain assumptions are varied" },
+            { id: "b", text: "The probability that the base case is correct", rebuttal: "A sensitivity grid carries no probabilities. It shows outcomes across assumptions and says nothing about how likely any one column is." },
+            { id: "c", text: "The historical accuracy of prior forecasts", rebuttal: "Nothing in the grid looks backward. Every cell is a fresh valuation run at a different pair of forward assumptions." },
+            { id: "d", text: "The difference between book value and market value", rebuttal: "Book value never enters a discounted cash flow. The grid varies discount rate and terminal assumptions, not accounting carrying amounts." },
           ],
           answerId: "a",
-          explanation:
-            "Perpetuity growth is normally set between inflation and nominal GDP, typically 2-3% in developed markets. The reductio is clean: a company compounding at 6% forever in a 4% economy eventually exceeds the economy, which cannot happen. Interviewers ask this because a suspiciously high g is the easiest way to inflate a DCF.",
+          explanation: "A sensitivity table re-runs the valuation across a grid of assumptions, almost always the discount rate against the terminal assumption. It communicates how fragile the answer is. A narrow grid supports a confident recommendation, and a wide one tells you the conclusion depends more on the assumptions than on the business.",
         },
         {
-          id: "dcf-3-q3",
-          kind: "choice",
-          concepts: ["dcf-terminal", "dcf-sensitivity"],
-          difficulty: "advanced",
-          prompt:
-            "You compute terminal value with the exit multiple method. What is the standard cross-check?",
+          id: "dcf-9-q2", kind: "choice", concepts: ["dcf-sensitivity", "dcf-terminal"], difficulty: "core",
+          prompt: "Which pair of assumptions belongs on the axes of a standard discounted cash flow sensitivity grid?",
           options: [
-            {
-              id: "a",
-              text: "Back out the implied perpetuity growth rate and confirm it is economically reasonable",
-            },
-            {
-              id: "b",
-              text: "Confirm terminal value is less than half of enterprise value",
-              rebuttal:
-                "A useful instinct, but terminal value routinely exceeds 60-70% of enterprise value in a normal DCF. That fraction is a flag to discuss, not a rule to enforce.",
-            },
-            {
-              id: "c",
-              text: "Compare the exit multiple to the entry multiple and make them equal",
-              rebuttal:
-                "Holding the multiple flat is a common convention, but it is an assumption, not a check.",
-            },
+            { id: "a", text: "Revenue growth and gross margin", rebuttal: "Those drive the forecast, but they are already embedded in the projected cash flows and are usually flexed through separate operating cases." },
+            { id: "b", text: "WACC and the terminal growth rate or exit multiple" },
+            { id: "c", text: "Tax rate and capital expenditure", rebuttal: "Both matter, yet neither carries the same leverage over the answer as the discount rate paired with the terminal assumption." },
+            { id: "d", text: "Share count and net debt", rebuttal: "Those sit in the equity bridge after enterprise value is set, so flexing them tests the bridge rather than the valuation itself." },
           ],
-          answerId: "a",
-          explanation:
-            "The two methods are duals. Pick an exit multiple, solve for the growth rate it implies; or pick a growth rate and solve for the implied multiple. If your 10x exit multiple implies 5% perpetuity growth, the multiple is too aggressive. Presenting both, reconciled, is what a well-built DCF looks like.",
+          answerId: "b",
+          explanation: "The discount rate and the terminal assumption together drive the majority of a discounted cash flow value, because most of the value sits in the terminal period and is discounted across the whole horizon. Putting them on the axes shows the reader the two levers with the greatest effect on the conclusion.",
         },
         {
-          id: "dcf-3-q4",
-          kind: "numeric",
-          concepts: ["dcf-terminal", "dcf-discounting"],
-          difficulty: "interview",
-          context:
-            "Terminal value at the end of year 5 is $1,500. WACC is 10%. Use end-of-year discounting.",
-          prompt: "What is the present value of terminal value?",
-          answer: 931.38,
-          tolerance: 2,
-          unit: "$",
-          explanation:
-            "PV = 1,500 / 1.10^5 = 1,500 / 1.61051 = 931.4. The terminal value is stated as of the end of year 5, so it is discounted five periods, not six. Discounting one period too many is the most frequent arithmetic error in a DCF, and it understates value by about 10%.",
-          hint: "The terminal value already sits at the end of year 5. How many periods back is that?",
+          id: "dcf-9-q3", kind: "numeric", concepts: ["dcf-sensitivity", "dcf-terminal"], difficulty: "core",
+          context: "Terminal year free cash flow is $130 million and the perpetuity growth rate is 2.0%.",
+          prompt: "Using the perpetuity growth method at a 10% discount rate, what terminal value results, in millions?",
+          answer: 1657.5, tolerance: 1, unit: "$M",
+          explanation: "Terminal value equals the terminal year cash flow grown one period and divided by the discount rate less the growth rate. That is 130 multiplied by 1.02, or 132.6, divided by 0.10 less 0.02. The result is 1,657.5 million. The denominator is a small number, which is exactly why the output moves so sharply.",
+        },
+        {
+          id: "dcf-9-q4", kind: "numeric", concepts: ["dcf-sensitivity", "dcf-terminal"], difficulty: "advanced",
+          context: "The same business has terminal year free cash flow of $130 million and 2.0% perpetuity growth.",
+          prompt: "How much terminal value is lost when the discount rate rises from 8% to 10%, in millions?",
+          answer: 552.5, tolerance: 1, unit: "$M",
+          explanation: "At 8% the terminal value is 132.6 divided by 0.06, or 2,210 million. At 10% it is 132.6 divided by 0.08, or 1,657.5 million. The two-point move in the discount rate removes 552.5 million, a quarter of the terminal value. That asymmetry is the reason the grid exists.",
+        },
+        {
+          id: "dcf-9-q5", kind: "choice", concepts: ["dcf-capm", "dcf-wacc"], difficulty: "advanced",
+          prompt: "Why does the cost of equity for a small private company usually exceed the figure that raw CAPM produces?",
+          options: [
+            { id: "a", text: "Private companies always carry more debt than public peers", rebuttal: "Leverage varies widely among private companies, and any leverage difference is already handled by relevering beta rather than by an extra premium." },
+            { id: "b", text: "A size premium and a lack of marketability are added to reflect risks CAPM does not capture" },
+            { id: "c", text: "The risk-free rate is higher for private issuers", rebuttal: "The risk-free rate comes from government securities and is identical regardless of who is being valued." },
+            { id: "d", text: "Private company earnings are taxed at a higher statutory rate", rebuttal: "Statutory rates do not depend on whether shares are listed, and tax already sits inside the after-tax cost of debt and in unlevered cash flow." },
+          ],
+          answerId: "b",
+          explanation: "CAPM is calibrated on liquid public equities, so applied unchanged it understates the return a buyer demands from a small private business. Practitioners add a size premium for the extra risk of small companies and, where the stake cannot easily be sold, a marketability or illiquidity adjustment. Both raise the discount rate and lower the value.",
+        },
+        {
+          id: "dcf-9-q6", kind: "multi", concepts: ["dcf-forecasting", "dcf-framework"], difficulty: "advanced",
+          prompt: "Which adjustments make a discounted cash flow defensible for a highly cyclical business? Select all that apply.",
+          options: [
+            { id: "a", text: "Normalize margins across a full cycle rather than anchoring on the latest year" },
+            { id: "b", text: "Extend the explicit forecast so the terminal year is not a peak or a trough" },
+            { id: "c", text: "Use the most recent peak year as the terminal year", rebuttal: "Capitalising a peak assumes the peak lasts forever, which is the single largest error in cyclical valuation and inflates terminal value." },
+            { id: "d", text: "Sense check the output against mid-cycle multiples" },
+          ],
+          answerIds: ["a", "b", "d"],
+          explanation: "A cyclical valuation fails when the terminal year happens to be a peak or a trough, because perpetuity assumptions capitalise that year forever. The defences are to normalize margins across the cycle, run the explicit forecast long enough to reach a mid-cycle year, and cross check the conclusion against multiples struck on normalized earnings.",
+        },
+        {
+          id: "dcf-9-q7", kind: "numeric", concepts: ["dcf-forecasting"], difficulty: "advanced",
+          context: "Reported EBITDA across a full cycle was $240, $210, $150, $190, and $260 million.",
+          prompt: "What mid-cycle EBITDA should anchor the terminal year, in millions?",
+          answer: 210, tolerance: 0.5, unit: "$M",
+          explanation: "Averaging the five observed years gives 1,050 million divided by five, or 210 million. That figure sits between the 150 million trough and the 260 million peak, so capitalising it does not assume the business lives permanently in either extreme. Anchoring on the most recent year instead would embed a point in the cycle into perpetuity.",
+        },
+        {
+          id: "dcf-9-q8", kind: "impact", mode: "direction", concepts: ["dcf-sensitivity", "dcf-wacc"], difficulty: "advanced",
+          context: "An analyst raises WACC by one point and lowers perpetuity growth by half a point. Nothing else changes.",
+          prompt: "Show the direction each output moves.",
+          lines: [
+            { id: "tv", label: "Terminal value", answer: -1 },
+            { id: "ev", label: "Enterprise value", answer: -1 },
+            { id: "equity", label: "Implied equity value", answer: -1 },
+            { id: "tvshare", label: "Terminal value as a share of enterprise value", answer: -1 },
+          ],
+          explanation: "Both changes widen the gap between the discount rate and growth, so the terminal value denominator grows and terminal value falls. Enterprise value falls with it, and equity value falls by the same amount because the bridge is unchanged. The terminal share also falls, since the near-term cash flows lose less value than the perpetuity does.",
+        },
+        {
+          id: "dcf-9-q9", kind: "numeric", concepts: ["dcf-bridge", "dcf-sensitivity"], difficulty: "advanced",
+          context: "The sensitivity grid produces enterprise values between $2,400 and $2,900 million. Debt is $700 million and cash is $100 million.",
+          prompt: "How wide is the implied equity value range across the grid, in millions?",
+          answer: 500, tolerance: 1, unit: "$M",
+          explanation: "Net debt of 600 million is subtracted from both ends of the range, giving equity values of 1,800 million and 2,300 million. The width is 500 million. Because the bridge is a constant, it shifts the range without narrowing it, so any spread in enterprise value passes through to equity value untouched.",
+        },
+        {
+          id: "dcf-9-q10", kind: "model", concepts: ["dcf-sensitivity", "dcf-terminal"], difficulty: "interview", unit: "$M",
+          context: "Terminal year free cash flow is $130 million with 2.0% perpetuity growth. Build the discount rate row of the sensitivity grid.",
+          prompt: "Complete the terminal value sensitivity row and report the swing across it.",
+          sections: [
+            { id: "grid", title: "Terminal value by discount rate", lines: [
+              { id: "w8", label: "At 8.0% WACC", response: "value", answer: 2210, tolerance: 2 },
+              { id: "w9", label: "At 9.0% WACC", response: "value", answer: 1894.3, tolerance: 2 },
+              { id: "w10", label: "At 10.0% WACC", response: "value", answer: 1657.5, tolerance: 2 },
+            ] },
+            { id: "read", title: "Reading the grid", lines: [
+              { id: "swing", label: "Change from the 8% column to the 10% column", response: "value", answer: -552.5, tolerance: 2 },
+            ] },
+          ],
+          explanation: "Grown terminal cash flow is 132.6 million. Dividing by 0.06, 0.07, and 0.08 gives 2,210, 1,894.3, and 1,657.5 million. The swing from the left column to the right is a loss of 552.5 million, or a quarter of the value, from a two-point move in the discount rate. Presenting the row makes the fragility explicit rather than hiding it inside a single point estimate.",
         },
       ],
     },
     {
-      id: "dcf-4",
-      moduleId: "dcf",
-      index: 4,
-      title: "Interview Drills: DCF",
-      summary: "Sensitivity, mid-year convention, and defending the output.",
+      id: "dcf-10", moduleId: "dcf", index: 10,
+      title: "Full Interview DCF Cases",
+      summary: "Run a complete valuation end to end, from cash flow build through to value per share.",
       difficulty: "interview",
       questions: [
         {
-          id: "dcf-4-q1",
-          kind: "choice",
-          concepts: ["dcf-discounting"],
-          difficulty: "interview",
-          prompt:
-            "What does the mid-year convention do to your valuation, and why use it?",
+          id: "dcf-10-q1", kind: "choice", concepts: ["dcf-framework", "dcf-terminal"], difficulty: "advanced",
+          prompt: "In a typical five-year discounted cash flow, where does most of the value usually sit?",
           options: [
-            {
-              id: "a",
-              text: "It raises the valuation, because it assumes cash flows arrive evenly through the year rather than in a lump at year-end, shortening the effective discount period",
-            },
-            {
-              id: "b",
-              text: "It lowers the valuation by adding half a year of discounting",
-              rebuttal:
-                "It removes half a year of discounting rather than adding it. Cash arriving sooner is worth more.",
-            },
-            {
-              id: "c",
-              text: "It has no effect on enterprise value, only on the timing of terminal value",
-              rebuttal:
-                "It shifts every projected cash flow, and it is usually applied to terminal value too.",
-            },
+            { id: "a", text: "In the first two forecast years", rebuttal: "The nearest years are discounted least, but they are only a small slice of the total cash flow being valued." },
+            { id: "b", text: "In the terminal value" },
+            { id: "c", text: "In the net debt bridge", rebuttal: "The bridge moves value between enterprise and equity holders. It does not create the operating value being measured." },
+            { id: "d", text: "Spread evenly across the explicit forecast", rebuttal: "An even split would require the perpetuity beyond the forecast to be worth nothing, which is almost never true for a going concern." },
           ],
-          answerId: "a",
-          explanation:
-            "Discount factors become 1/(1+r)^0.5, 1/(1+r)^1.5, and so on. Since real businesses collect cash continuously rather than in a single December payment, the convention is more realistic and typically lifts value by a few percent. Be ready to say whether you applied it to terminal value as well, the consistent choice is yes.",
+          answerId: "b",
+          explanation: "The terminal value captures every year beyond the explicit forecast, so it commonly represents two thirds to more than three quarters of enterprise value. That is why interviewers press on the terminal assumption rather than on year three revenue growth, and why a defensible answer always states the terminal share.",
         },
         {
-          id: "dcf-4-q2",
-          kind: "multi",
-          concepts: ["dcf-sensitivity"],
-          difficulty: "interview",
-          prompt:
-            "Which assumptions typically move a DCF output the most?",
-          options: [
-            { id: "a", text: "WACC" },
-            { id: "b", text: "Terminal growth rate or exit multiple" },
-            { id: "c", text: "Terminal-year operating margin" },
-            {
-              id: "d",
-              text: "Year 2 working capital assumption",
-              rebuttal:
-                "A single mid-projection working capital line is a rounding error against a terminal value that carries most of the enterprise value.",
-            },
+          id: "dcf-10-q2", kind: "order", concepts: ["dcf-framework"], difficulty: "advanced",
+          prompt: "Put the steps of a discounted cash flow into the order you would walk through them.",
+          steps: [
+            { id: "s1", text: "Project unlevered free cash flow across the explicit forecast" },
+            { id: "s2", text: "Estimate WACC from the cost of equity and the after-tax cost of debt" },
+            { id: "s3", text: "Discount the forecast cash flows to present value" },
+            { id: "s4", text: "Calculate terminal value and discount it back" },
+            { id: "s5", text: "Sum the pieces into enterprise value" },
+            { id: "s6", text: "Bridge to equity value and divide by diluted shares" },
           ],
-          answerIds: ["a", "b", "c"],
-          explanation:
-            "Because most of the value sits in terminal value, the inputs that scale it dominate: the discount rate, the terminal growth or exit multiple, and the normalized margin that sets terminal cash flow. This is exactly why a DCF is presented as a sensitivity table on WACC and terminal assumptions rather than as a single number.",
+          explanation: "The order matters because each step consumes the previous one. Cash flows come first because the discount rate is applied to them, the discount rate must exist before anything can be discounted, terminal value uses both the final year cash flow and the same rate, and only once enterprise value is assembled can the bridge move you to a per share figure.",
         },
         {
-          id: "dcf-4-q3",
-          kind: "choice",
-          concepts: ["dcf-sensitivity", "dcf-wacc"],
-          difficulty: "interview",
-          prompt:
-            "Your DCF produces a value 40% above the current share price. How do you respond?",
-          options: [
-            {
-              id: "a",
-              text: "Pressure-test the assumptions first, then articulate what the market must believe that you do not, and be willing to conclude the market is right",
-            },
-            {
-              id: "b",
-              text: "Recommend buying the stock, the DCF is the intrinsic value",
-              rebuttal:
-                "A DCF is a model, not a verdict. A 40% gap is more often a signal that an assumption is off than that the market has mispriced a widely covered company.",
-            },
-            {
-              id: "c",
-              text: "Adjust WACC upward until the model matches the market price",
-              rebuttal:
-                "Reverse-engineering to the answer you want destroys the analysis. Solving for the implied assumption is legitimate, but as a diagnostic you disclose, not a fudge you hide.",
-            },
+          id: "dcf-10-q3", kind: "model", concepts: ["dcf-ufcf", "dcf-taxes"], difficulty: "interview", unit: "$M",
+          context: "Revenue is $1,200 million at a 25% EBITDA margin. D&A is $60 million, the tax rate is 25%, capital expenditure is $75 million, and net working capital rises by $15 million.",
+          prompt: "Build unlevered free cash flow for the year.",
+          sections: [
+            { id: "earnings", title: "Earnings", lines: [
+              { id: "ebitda", label: "EBITDA", response: "value", answer: 300 },
+              { id: "ebit", label: "EBIT", response: "value", answer: 240 },
+              { id: "nopat", label: "Tax-effected EBIT", response: "value", answer: 180 },
+            ] },
+            { id: "cash", title: "Cash conversion", lines: [
+              { id: "plusda", label: "After adding back D&A", response: "value", answer: 240 },
+              { id: "ufcf", label: "Unlevered free cash flow", response: "value", answer: 150 },
+            ] },
           ],
-          answerId: "a",
-          explanation:
-            "The mature answer separates the model from the conclusion. Check the terminal assumptions and margin trajectory, then run the DCF in reverse: what growth and margin does the current price imply? If the market implies 3% growth and you underwrite 7%, the debate is about that gap, not about the model. Framing valuation as a disagreement about assumptions is how the job is actually done.",
+          explanation: "A 25% margin on 1,200 million of revenue is 300 million of EBITDA. Removing 60 million of D&A leaves 240 million of EBIT, and a 25% tax charge leaves 180 million. Adding the non-cash D&A back returns 240 million, then 75 million of capital expenditure and 15 million of working capital investment leave 150 million of unlevered free cash flow.",
         },
         {
-          id: "dcf-4-q4",
-          kind: "impact",
-          mode: "direction",
-          concepts: ["dcf-wacc", "dcf-sensitivity"],
-          difficulty: "interview",
-          context:
-            "The risk-free rate rises 100 basis points. Everything else about the business is unchanged.",
-          prompt: "Directionally, what happens to each?",
-          lines: [
-            { id: "coe", label: "Cost of equity", answer: 1 },
-            { id: "wacc", label: "WACC", answer: 1 },
-            { id: "ev", label: "DCF enterprise value", answer: -1 },
+          id: "dcf-10-q4", kind: "model", concepts: ["dcf-discounting", "dcf-terminal"], difficulty: "interview", unit: "$M",
+          context: "Unlevered free cash flow is $150, $165, and $180 million across three years. WACC is 10%, perpetuity growth is 2.5%, and cash flows arrive at year end.",
+          prompt: "Discount the forecast and the terminal value into enterprise value.",
+          sections: [
+            { id: "explicit", title: "Explicit forecast", lines: [
+              { id: "pv", label: "Present value of the three forecast years", response: "value", answer: 408, tolerance: 1 },
+            ] },
+            { id: "terminal", title: "Terminal period", lines: [
+              { id: "tv", label: "Terminal value at the end of year three", response: "value", answer: 2460, tolerance: 2 },
+              { id: "pvtv", label: "Present value of terminal value", response: "value", answer: 1848.2, tolerance: 2 },
+            ] },
+            { id: "total", title: "Result", lines: [
+              { id: "ev", label: "Enterprise value", response: "value", answer: 2256.2, tolerance: 3 },
+            ] },
           ],
-          explanation:
-            "A higher risk-free rate raises the cost of equity through CAPM and typically raises the cost of debt too, so WACC rises. A higher discount rate lowers the present value of every cash flow, and it compresses terminal value doubly because the denominator (WACC − g) widens. This is the mechanism behind long-duration assets selling off when rates rise.",
+          explanation: "Discounting 150, 165, and 180 at 10% gives 136.4, 136.4, and 135.2, or 408 million in total. Terminal value is 180 grown at 2.5% and divided by 0.075, which is 2,460 million, and discounting that back three years at 10% gives 1,848.2 million. Enterprise value is 2,256.2 million, of which the terminal period supplies the large majority.",
+        },
+        {
+          id: "dcf-10-q5", kind: "numeric", concepts: ["dcf-terminal", "dcf-sensitivity"], difficulty: "advanced",
+          context: "Enterprise value is $2,256 million and the discounted terminal value is $1,848 million.",
+          prompt: "What share of enterprise value comes from the terminal period, in percent?",
+          answer: 81.9, tolerance: 0.5, unit: "%",
+          explanation: "Dividing 1,848 by 2,256 gives 81.9%. A terminal share above about 75% is normal but worth stating out loud, because it tells the interviewer that the conclusion rests mainly on the perpetuity assumption rather than on the explicit forecast the analyst spent most of the time building.",
+        },
+        {
+          id: "dcf-10-q6", kind: "model", concepts: ["dcf-bridge"], difficulty: "interview", unit: "$M",
+          context: "Enterprise value is $2,256 million. Cash is $140 million, debt is $620 million, preferred stock is $80 million, and noncontrolling interest is $40 million. There are 92 million diluted shares.",
+          prompt: "Bridge from enterprise value to value per diluted share.",
+          sections: [
+            { id: "bridge", title: "Equity bridge", lines: [
+              { id: "claims", label: "Total claims ranking ahead of common equity", response: "value", answer: 740 },
+              { id: "equity", label: "Common equity value", response: "value", answer: 1656 },
+            ] },
+            { id: "pershare", title: "Per share", lines: [
+              { id: "vps", label: "Implied value per diluted share", response: "value", answer: 18, tolerance: 0.05, unit: "$" },
+            ] },
+          ],
+          explanation: "Debt, preferred stock, and noncontrolling interest total 740 million of claims ahead of common shareholders. Adding 140 million of cash to 2,256 million of enterprise value and subtracting those claims leaves 1,656 million of common equity value. Across 92 million diluted shares that is exactly 18.00 per share.",
+        },
+        {
+          id: "dcf-10-q7", kind: "numeric", concepts: ["dcf-discounting", "dcf-sensitivity"], difficulty: "interview",
+          context: "The same three-year forecast of $150, $165, and $180 million is discounted at 11% instead of 10%, with perpetuity growth held at 2.5%.",
+          prompt: "What enterprise value results at the higher discount rate, in millions?",
+          answer: 1987.8, tolerance: 4, unit: "$M",
+          explanation: "The forecast years discount to 135.1, 133.9, and 131.6, or 400.7 million. Terminal value becomes 184.5 divided by 0.085, or 2,170.6 million, which discounts back to 1,587.1 million. Enterprise value falls to about 1,987.8 million, so one point of WACC removes roughly 268 million, or 12% of the value.",
+        },
+        {
+          id: "dcf-10-q8", kind: "choice", concepts: ["dcf-discounting"], difficulty: "advanced",
+          prompt: "Why does switching to the mid-year convention raise the value a discounted cash flow produces?",
+          options: [
+            { id: "a", text: "It increases the projected cash flows", rebuttal: "The forecast is untouched. Only the assumed timing of the identical cash flows changes." },
+            { id: "b", text: "It treats cash as arriving through the year rather than only on the final day, so each flow is discounted for less time" },
+            { id: "c", text: "It lowers the weighted average cost of capital", rebuttal: "The discount rate is an input set by capital structure and risk, and the convention does not alter it." },
+            { id: "d", text: "It removes the terminal value from the calculation", rebuttal: "Terminal value remains, and under the mid-year convention it is usually discounted at a half-period offset as well." },
+          ],
+          answerId: "b",
+          explanation: "Year-end discounting assumes every dollar arrives on the last day of the period, which understates a business that collects revenue continuously. The mid-year convention discounts each year at the half-period point instead, shortening the effective discounting horizon by six months and lifting value by roughly half the discount rate, commonly three to five percent.",
+        },
+        {
+          id: "dcf-10-q9", kind: "model", concepts: ["dcf-capm", "dcf-wacc", "dcf-terminal"], difficulty: "interview", unit: "$M",
+          context: "A private, all-equity funded company reports $38 million of EBITDA including $6 million of excess owner compensation, while rent is understated by $2 million. The risk-free rate is 4.2%, the equity risk premium is 5.5%, beta is 1.2, and a 3.0% size premium applies. The exit multiple is 7.0x and a 15% marketability discount is applied.",
+          prompt: "Value the private business from normalized earnings through to the discounted conclusion.",
+          sections: [
+            { id: "earnings", title: "Normalized earnings", lines: [
+              { id: "ebitda", label: "Normalized EBITDA", response: "value", answer: 42 },
+            ] },
+            { id: "rate", title: "Discount rate", lines: [
+              { id: "coe", label: "Cost of equity in percent", response: "value", answer: 13.8, tolerance: 0.1, unit: "%" },
+            ] },
+            { id: "value", title: "Value", lines: [
+              { id: "tv", label: "Value at the exit multiple", response: "value", answer: 294 },
+              { id: "adj", label: "Value after the marketability discount", response: "value", answer: 249.9, tolerance: 0.5 },
+            ] },
+          ],
+          explanation: "Adding back 6 million of excess owner compensation and deducting 2 million of understated rent gives 42 million of normalized EBITDA. CAPM gives 4.2 plus 1.2 times 5.5, and the 3.0% size premium lifts the cost of equity to 13.8%, which is the WACC for an all-equity business. Seven times normalized EBITDA is 294 million, and a 15% marketability discount leaves 249.9 million.",
+        },
+        {
+          id: "dcf-10-q10", kind: "numeric", concepts: ["dcf-terminal", "dcf-framework"], difficulty: "interview",
+          context: "A terminal value of $2,720 million is struck at 8.5x on $320 million of terminal EBITDA. Terminal year free cash flow is $200 million and WACC is 9.5%.",
+          prompt: "What perpetuity growth rate does that exit multiple imply, in percent?",
+          answer: 2, tolerance: 0.1, unit: "%",
+          explanation: "Setting 2,720 equal to 200 multiplied by one plus growth, divided by 0.095 less growth, and solving gives 258.4 less 2,720 times growth equal to 200 plus 200 times growth, so 2,920 times growth is 58.4 and growth is 2.0%. Cross checking the exit multiple against implied growth is how you catch a multiple that quietly assumes the business outgrows the economy forever.",
         },
       ],
     },
