@@ -1,4 +1,4 @@
-import type { Module } from "../types";
+import type { Module } from "../../types";
 
 export const dcf: Module = {
   id: "dcf",
@@ -71,7 +71,7 @@ export const dcf: Module = {
             { id: "s7", text: "Bridge from enterprise value to equity value, then divide by diluted shares" },
           ],
           explanation:
-            "Seven steps, and the last one is where candidates run out of steam. A DCF using unlevered free cash flow produces enterprise value, not equity value — so you must subtract net debt and other claims and divide by diluted shares to reach an implied share price. Finishing that bridge unprompted signals you have actually built one.",
+            "Seven steps, and the last one is where candidates run out of steam. A DCF using unlevered free cash flow produces enterprise value, not equity value, so you must subtract net debt and other claims and divide by diluted shares to reach an implied share price. Finishing that bridge unprompted signals you have actually built one.",
         },
         {
           id: "dcf-1-q2",
@@ -98,7 +98,7 @@ export const dcf: Module = {
           options: [
             {
               id: "a",
-              text: "Unlevered cash flow belongs to all capital providers, so it must be discounted at the blended cost of all capital — and the result is comparable across capital structures",
+              text: "Unlevered cash flow belongs to all capital providers, so it must be discounted at the blended cost of all capital, and the result is comparable across capital structures",
             },
             {
               id: "b",
@@ -128,7 +128,7 @@ export const dcf: Module = {
           answer: 230,
           unit: "$",
           explanation:
-            "NOPAT = 400 × 0.75 = 300. Then 300 + 80 − 120 − 30 = 230. Note that D&A is added back and then capex is subtracted separately — they are not the same number, and the gap between them is one of the more informative things in a projection.",
+            "NOPAT = 400 × 0.75 = 300. Then 300 + 80 − 120 − 30 = 230. Note that D&A is added back and then capex is subtracted separately, they are not the same number, and the gap between them is one of the more informative things in a projection.",
           hint: "Tax EBIT first, then handle the non-cash and investment items.",
         },
         {
@@ -141,7 +141,7 @@ export const dcf: Module = {
           options: [
             {
               id: "a",
-              text: "Roughly equal — a business in steady state reinvests about what it depreciates",
+              text: "Roughly equal, a business in steady state reinvests about what it depreciates",
             },
             {
               id: "b",
@@ -242,7 +242,7 @@ export const dcf: Module = {
           ],
           answerId: "a",
           explanation:
-            "WACC is U-shaped in leverage. Early debt lowers it through the tax shield. Past some point, distress costs dominate: beta rises with leverage, credit spreads widen, and WACC turns back up. The minimum is the theoretical optimal capital structure — a concept interviewers like, even though nobody can locate it precisely in practice.",
+            "WACC is U-shaped in leverage. Early debt lowers it through the tax shield. Past some point, distress costs dominate: beta rises with leverage, credit spreads widen, and WACC turns back up. The minimum is the theoretical optimal capital structure, a concept interviewers like, even though nobody can locate it precisely in practice.",
         },
       ],
     },
@@ -279,7 +279,7 @@ export const dcf: Module = {
           options: [
             {
               id: "a",
-              text: "Roughly long-run GDP growth or inflation — a company growing faster forever would eventually become the entire economy",
+              text: "Roughly long-run GDP growth or inflation, a company growing faster forever would eventually become the entire economy",
             },
             {
               id: "b",
@@ -296,7 +296,7 @@ export const dcf: Module = {
           ],
           answerId: "a",
           explanation:
-            "Perpetuity growth is normally set between inflation and nominal GDP — typically 2-3% in developed markets. The reductio is clean: a company compounding at 6% forever in a 4% economy eventually exceeds the economy, which cannot happen. Interviewers ask this because a suspiciously high g is the easiest way to inflate a DCF.",
+            "Perpetuity growth is normally set between inflation and nominal GDP, typically 2-3% in developed markets. The reductio is clean: a company compounding at 6% forever in a 4% economy eventually exceeds the economy, which cannot happen. Interviewers ask this because a suspiciously high g is the easiest way to inflate a DCF.",
         },
         {
           id: "dcf-3-q3",
@@ -339,7 +339,7 @@ export const dcf: Module = {
           tolerance: 2,
           unit: "$",
           explanation:
-            "PV = 1,500 / 1.10^5 = 1,500 / 1.61051 = 931.4. The terminal value is stated as of the end of year 5, so it is discounted five periods — not six. Discounting one period too many is the most frequent arithmetic error in a DCF, and it understates value by about 10%.",
+            "PV = 1,500 / 1.10^5 = 1,500 / 1.61051 = 931.4. The terminal value is stated as of the end of year 5, so it is discounted five periods, not six. Discounting one period too many is the most frequent arithmetic error in a DCF, and it understates value by about 10%.",
           hint: "The terminal value already sits at the end of year 5. How many periods back is that?",
         },
       ],
@@ -379,7 +379,7 @@ export const dcf: Module = {
           ],
           answerId: "a",
           explanation:
-            "Discount factors become 1/(1+r)^0.5, 1/(1+r)^1.5, and so on. Since real businesses collect cash continuously rather than in a single December payment, the convention is more realistic and typically lifts value by a few percent. Be ready to say whether you applied it to terminal value as well — the consistent choice is yes.",
+            "Discount factors become 1/(1+r)^0.5, 1/(1+r)^1.5, and so on. Since real businesses collect cash continuously rather than in a single December payment, the convention is more realistic and typically lifts value by a few percent. Be ready to say whether you applied it to terminal value as well, the consistent choice is yes.",
         },
         {
           id: "dcf-4-q2",
@@ -413,11 +413,11 @@ export const dcf: Module = {
           options: [
             {
               id: "a",
-              text: "Pressure-test the assumptions first, then articulate what the market must believe that you do not — and be willing to conclude the market is right",
+              text: "Pressure-test the assumptions first, then articulate what the market must believe that you do not, and be willing to conclude the market is right",
             },
             {
               id: "b",
-              text: "Recommend buying the stock — the DCF is the intrinsic value",
+              text: "Recommend buying the stock, the DCF is the intrinsic value",
               rebuttal:
                 "A DCF is a model, not a verdict. A 40% gap is more often a signal that an assumption is off than that the market has mispriced a widely covered company.",
             },
@@ -425,7 +425,7 @@ export const dcf: Module = {
               id: "c",
               text: "Adjust WACC upward until the model matches the market price",
               rebuttal:
-                "Reverse-engineering to the answer you want destroys the analysis. Solving for the implied assumption is legitimate — but as a diagnostic you disclose, not a fudge you hide.",
+                "Reverse-engineering to the answer you want destroys the analysis. Solving for the implied assumption is legitimate, but as a diagnostic you disclose, not a fudge you hide.",
             },
           ],
           answerId: "a",

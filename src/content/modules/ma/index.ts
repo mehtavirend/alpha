@@ -1,4 +1,4 @@
-import type { Module } from "../types";
+import type { Module } from "../../types";
 
 export const ma: Module = {
   id: "ma",
@@ -90,7 +90,7 @@ export const ma: Module = {
           tolerance: 0.02,
           unit: "$",
           explanation:
-            "Shares issued = 450 / 40 = 11.25m, so pro forma shares are 61.25m. Combined net income = 100 + 30 = 130. Pro forma EPS = 130 / 61.25 = $2.12 versus standalone $2.00 — about 6% accretive. Sense-check with the rule: acquirer P/E is 20x, target is bought at 450/30 = 15x, so accretion was expected.",
+            "Shares issued = 450 / 40 = 11.25m, so pro forma shares are 61.25m. Combined net income = 100 + 30 = 130. Pro forma EPS = 130 / 61.25 = $2.12 versus standalone $2.00, about 6% accretive. Sense-check with the rule: acquirer P/E is 20x, target is bought at 450/30 = 15x, so accretion was expected.",
           hint: "New shares = purchase price divided by the acquirer's share price.",
         },
         {
@@ -105,7 +105,7 @@ export const ma: Module = {
           tolerance: 0.02,
           unit: "$",
           explanation:
-            "Forgone interest = 450 × 3% = 13.5 pre-tax, or 10.125 after tax. Combined net income = 100 + 30 − 10.125 = 119.875. Share count is unchanged at 50m, so EPS = $2.40 — about 20% accretive. Cash deals are usually the most accretive because idle cash earns almost nothing relative to the target's earnings yield.",
+            "Forgone interest = 450 × 3% = 13.5 pre-tax, or 10.125 after tax. Combined net income = 100 + 30 − 10.125 = 119.875. Share count is unchanged at 50m, so EPS = $2.40, about 20% accretive. Cash deals are usually the most accretive because idle cash earns almost nothing relative to the target's earnings yield.",
           hint: "The only cost of a cash deal is the after-tax interest you stop earning.",
         },
         {
@@ -116,12 +116,12 @@ export const ma: Module = {
           prompt:
             "Rank the three funding methods from MOST to LEAST accretive, in the typical rate environment.",
           steps: [
-            { id: "s1", text: "Cash — you give up a low after-tax interest yield" },
-            { id: "s2", text: "Debt — you pay a higher but still tax-deductible interest cost" },
-            { id: "s3", text: "Stock — you give up equity valued at a high P/E, the most expensive currency" },
+            { id: "s1", text: "Cash, you give up a low after-tax interest yield" },
+            { id: "s2", text: "Debt, you pay a higher but still tax-deductible interest cost" },
+            { id: "s3", text: "Stock, you give up equity valued at a high P/E, the most expensive currency" },
           ],
           explanation:
-            "Compare the after-tax cost of each currency to the target's earnings yield (the inverse of the purchase P/E). Cash forgoes maybe 2-4% pre-tax, debt costs perhaps 6-8% pre-tax but is deductible, and stock costs the inverse of the acquirer's P/E — 5% at 20x. The ranking flips when rates are high or the acquirer's stock is expensive, and saying so shows you understand the mechanism rather than the mnemonic.",
+            "Compare the after-tax cost of each currency to the target's earnings yield (the inverse of the purchase P/E). Cash forgoes maybe 2-4% pre-tax, debt costs perhaps 6-8% pre-tax but is deductible, and stock costs the inverse of the acquirer's P/E, 5% at 20x. The ranking flips when rates are high or the acquirer's stock is expensive, and saying so shows you understand the mechanism rather than the mnemonic.",
         },
       ],
     },
@@ -174,7 +174,7 @@ export const ma: Module = {
           tolerance: 0.02,
           unit: "$",
           explanation:
-            "After-tax synergies = 20 × 0.75 = 15. Combined net income = 100 + 30 + 15 = 145. Shares = 50 + 11.25 = 61.25m. EPS = 145 / 61.25 = $2.37, about 18% accretive versus 6% without synergies. This is why the synergy number is the most negotiated line in a merger model — it is doing most of the work.",
+            "After-tax synergies = 20 × 0.75 = 15. Combined net income = 100 + 30 + 15 = 145. Shares = 50 + 11.25 = 61.25m. EPS = 145 / 61.25 = $2.37, about 18% accretive versus 6% without synergies. This is why the synergy number is the most negotiated line in a merger model, it is doing most of the work.",
         },
         {
           id: "ma-2-q3",
@@ -203,7 +203,7 @@ export const ma: Module = {
           ],
           answerId: "a",
           explanation:
-            "Synergy value must be split. If the premium consumes all of it, the acquirer takes on integration risk for zero economic benefit — the pattern behind most value-destroying deals. The disciplined framing is that the maximum justifiable premium equals the acquirer's share of credible, risk-adjusted synergies.",
+            "Synergy value must be split. If the premium consumes all of it, the acquirer takes on integration risk for zero economic benefit, the pattern behind most value-destroying deals. The disciplined framing is that the maximum justifiable premium equals the acquirer's share of credible, risk-adjusted synergies.",
         },
         {
           id: "ma-2-q4",
@@ -221,12 +221,12 @@ export const ma: Module = {
               id: "e",
               text: "The target having a lower P/E than the acquirer",
               rebuttal:
-                "A cheaper target is accretive, not dilutive — you are buying earnings for less than the market pays for yours.",
+                "A cheaper target is accretive, not dilutive, you are buying earnings for less than the market pays for yours.",
             },
           ],
           answerIds: ["a", "b", "c", "d"],
           explanation:
-            "Anything that raises the cost of the earnings you acquire hurts EPS: a bigger price, expensive stock currency, more interest, or new intangible amortization that suppresses reported net income. Note the last one is a non-cash accounting effect — deals that are GAAP-dilutive on amortization alone can still be excellent economically, which is why acquirers report cash EPS.",
+            "Anything that raises the cost of the earnings you acquire hurts EPS: a bigger price, expensive stock currency, more interest, or new intangible amortization that suppresses reported net income. Note the last one is a non-cash accounting effect, deals that are GAAP-dilutive on amortization alone can still be excellent economically, which is why acquirers report cash EPS.",
         },
       ],
     },
@@ -261,7 +261,7 @@ export const ma: Module = {
           options: [
             {
               id: "a",
-              text: "Book depreciation rises on the written-up basis while the tax basis is unchanged, so future book taxes exceed cash taxes — a liability today",
+              text: "Book depreciation rises on the written-up basis while the tax basis is unchanged, so future book taxes exceed cash taxes, a liability today",
             },
             {
               id: "b",
@@ -278,7 +278,7 @@ export const ma: Module = {
           ],
           answerId: "a",
           explanation:
-            "In a stock deal the tax basis carries over, so the extra depreciation from the write-up is a book expense with no tax deduction behind it. Book tax expense will exceed cash tax, and accounting records that future gap now as a deferred tax liability. In an asset deal the step-up IS deductible, no DTL arises, and the buyer gets a real cash tax shield — the reason buyers prefer asset deals and sellers resist them.",
+            "In a stock deal the tax basis carries over, so the extra depreciation from the write-up is a book expense with no tax deduction behind it. Book tax expense will exceed cash tax, and accounting records that future gap now as a deferred tax liability. In an asset deal the step-up IS deductible, no DTL arises, and the buyer gets a real cash tax shield, the reason buyers prefer asset deals and sellers resist them.",
         },
         {
           id: "ma-3-q3",
@@ -343,7 +343,7 @@ export const ma: Module = {
           options: [
             {
               id: "a",
-              text: "The market values cash flows and strategic position, not accounting EPS — dilution driven by intangible amortization or by an accretive-to-value acquisition can be economically sound",
+              text: "The market values cash flows and strategic position, not accounting EPS, dilution driven by intangible amortization or by an accretive-to-value acquisition can be economically sound",
             },
             {
               id: "b",
@@ -370,7 +370,7 @@ export const ma: Module = {
           prompt:
             "A seller chooses a negotiated one-on-one sale over a broad auction. What are plausible reasons?",
           options: [
-            { id: "a", text: "Confidentiality — an auction leaks and unsettles customers and employees" },
+            { id: "a", text: "Confidentiality, an auction leaks and unsettles customers and employees" },
             { id: "b", text: "Speed and deal certainty with a known, motivated buyer" },
             { id: "c", text: "A specific buyer has unique synergies and will pay above any market clearing price" },
             {

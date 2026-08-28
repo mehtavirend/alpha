@@ -1,4 +1,4 @@
-import type { Module } from "../types";
+import type { Module } from "../../types";
 
 export const lbo: Module = {
   id: "lbo",
@@ -58,7 +58,7 @@ export const lbo: Module = {
           options: [
             {
               id: "a",
-              text: "The sponsor puts in less equity for the same asset, so any gain in enterprise value is spread over a smaller equity base — and the company's own cash flow repays the debt",
+              text: "The sponsor puts in less equity for the same asset, so any gain in enterprise value is spread over a smaller equity base, and the company's own cash flow repays the debt",
             },
             {
               id: "b",
@@ -97,7 +97,7 @@ export const lbo: Module = {
           ],
           answerIds: ["a", "b", "c", "d"],
           explanation:
-            "An LBO needs cash flow to service debt, so the profile is boring on purpose: predictable demand, modest capex, real competitive protection, and an identified path to improvement. Cyclicality is the enemy — a business whose EBITDA can halve in a downturn cannot carry 6x leverage through a cycle.",
+            "An LBO needs cash flow to service debt, so the profile is boring on purpose: predictable demand, modest capex, real competitive protection, and an identified path to improvement. Cyclicality is the enemy, a business whose EBITDA can halve in a downturn cannot carry 6x leverage through a cycle.",
         },
         {
           id: "lbo-1-q3",
@@ -128,7 +128,7 @@ export const lbo: Module = {
           answer: 475,
           unit: "$m",
           explanation:
-            "Uses = 1,000 purchase price + 25 fees = 1,025. Sources = 550 of debt, so sponsor equity = 1,025 − 550 = 475. Sources must always equal uses; whichever side is short, equity fills the gap. Fees are a real drag — that $25m immediately reduces returns without buying any earnings.",
+            "Uses = 1,000 purchase price + 25 fees = 1,025. Sources = 550 of debt, so sponsor equity = 1,025 − 550 = 475. Sources must always equal uses; whichever side is short, equity fills the gap. Fees are a real drag, that $25m immediately reduces returns without buying any earnings.",
           hint: "Sources equal uses. Solve for the equity line.",
         },
       ],
@@ -185,7 +185,7 @@ export const lbo: Module = {
           ],
           answerId: "a",
           explanation:
-            "The sweep is why an LBO deleverages. After mandatory amortization and interest, a stated share of remaining cash — often 50-100%, stepping down as leverage falls — must prepay debt rather than sit on the balance sheet or go to shareholders. In a model, the sweep is the line that converts operating performance into equity value.",
+            "The sweep is why an LBO deleverages. After mandatory amortization and interest, a stated share of remaining cash, often 50-100%, stepping down as leverage falls, must prepay debt rather than sit on the balance sheet or go to shareholders. In a model, the sweep is the line that converts operating performance into equity value.",
         },
         {
           id: "lbo-2-q3",
@@ -198,7 +198,7 @@ export const lbo: Module = {
           answer: 23,
           unit: "$m",
           explanation:
-            "120 − 45 interest − 12 taxes − 25 capex − 5 working capital = 33 of free cash flow, less 10 of mandatory amortization = 23 available to sweep. Total debt paydown this year is therefore 33. Note how much of EBITDA the interest bill consumes — that ratio is what a leveraged credit lives or dies by.",
+            "120 − 45 interest − 12 taxes − 25 capex − 5 working capital = 33 of free cash flow, less 10 of mandatory amortization = 23 available to sweep. Total debt paydown this year is therefore 33. Note how much of EBITDA the interest bill consumes, that ratio is what a leveraged credit lives or dies by.",
           hint: "Work down from EBITDA to cash flow, then remove the required amortization.",
         },
         {
@@ -211,7 +211,7 @@ export const lbo: Module = {
           options: [
             {
               id: "a",
-              text: "There is little cushion — a moderate EBITDA decline puts the company near a covenant breach or an inability to service interest",
+              text: "There is little cushion, a moderate EBITDA decline puts the company near a covenant breach or an inability to service interest",
             },
             {
               id: "b",
@@ -279,7 +279,7 @@ export const lbo: Module = {
           options: [
             {
               id: "a",
-              text: "Deal A has a far higher IRR — roughly 36% versus 16% — because IRR is time-weighted while MoIC is not",
+              text: "Deal A has a far higher IRR, roughly 36% versus 16%, because IRR is time-weighted while MoIC is not",
             },
             {
               id: "b",
@@ -317,7 +317,7 @@ export const lbo: Module = {
           ],
           answerIds: ["a", "b", "c"],
           explanation:
-            "Every sponsor return attribution breaks into these three. Deleveraging is the most reliable and depends only on cash generation. EBITDA growth is where operating teams earn their fees. Multiple expansion is largely market timing, which is why underwriting to it is considered undisciplined — most committees require the base case to assume exit at or below the entry multiple.",
+            "Every sponsor return attribution breaks into these three. Deleveraging is the most reliable and depends only on cash generation. EBITDA growth is where operating teams earn their fees. Multiple expansion is largely market timing, which is why underwriting to it is considered undisciplined, most committees require the base case to assume exit at or below the entry multiple.",
         },
       ],
     },
@@ -359,7 +359,7 @@ export const lbo: Module = {
             { id: "moic", label: "MoIC (enter as 1.85 for 1.85x)", answer: 1.85, tolerance: 0.03 },
           ],
           explanation:
-            "Exit EV = 70 × 7 = 490, less 120 of debt gives 370 of equity, so MoIC = 370 / 200 = 1.85x — about 13% IRR, down from 17%. One turn of multiple compression cost roughly four points of IRR. This sensitivity is why investment committees stress-test the exit multiple before anything else.",
+            "Exit EV = 70 × 7 = 490, less 120 of debt gives 370 of equity, so MoIC = 370 / 200 = 1.85x, about 13% IRR, down from 17%. One turn of multiple compression cost roughly four points of IRR. This sensitivity is why investment committees stress-test the exit multiple before anything else.",
         },
         {
           id: "lbo-4-q3",
@@ -388,7 +388,7 @@ export const lbo: Module = {
           ],
           answerId: "a",
           explanation:
-            "A strategic buys cash flows it can improve by folding them into an existing platform, and its hurdle is its own cost of capital — perhaps 8-10%. A sponsor buys the business as it stands and must clear roughly 20% to justify the fund's fees. This is also why an LBO analysis is usually treated as the floor on a football field: it shows the price at which the least aggressive credible buyer still clears its hurdle.",
+            "A strategic buys cash flows it can improve by folding them into an existing platform, and its hurdle is its own cost of capital, perhaps 8-10%. A sponsor buys the business as it stands and must clear roughly 20% to justify the fund's fees. This is also why an LBO analysis is usually treated as the floor on a football field: it shows the price at which the least aggressive credible buyer still clears its hurdle.",
         },
       ],
     },
