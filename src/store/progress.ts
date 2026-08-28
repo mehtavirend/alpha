@@ -6,39 +6,41 @@ import type { Difficulty, Question } from "@/content/types";
 import { DIFFICULTY_WEIGHT } from "@/content/types";
 import { ALL_CONCEPTS } from "@/content";
 import { applyAnswer, blankMastery, type ConceptMastery } from "@/lib/mastery";
+import {
+  completeLevelTransition,
+  normalizeLevelProgress,
+  type LevelProgress,
+} from "@/lib/progressState";
+import {
+  applyReviewAnswer,
+  migrateReviewQueue,
+  type AnswerSource,
+  type ReviewQueue,
+} from "@/lib/reviewQueue";
 
-export interface LevelProgress {
-  levelId: string;
-  /** How many times the level has been finished end to end. */
-  completions: number;
-  /** Best first-try accuracy across all attempts, 0..1. */
-  bestAccuracy: number;
-  lastAccuracy: number;
-  /** 0-3, derived from best accuracy. Drives the node crown on the path. */
-  stars: number;
-  lastPlayed: number;
-}
+export type { LevelProgress } from "@/lib/progressState";
+export { starsFor, XP_LEVEL_BONUS, XP_PERFECT_BONUS } from "@/lib/progressState";
 
 export interface AnswerRecord {
   questionId: string;
   levelId: string;
   correct: boolean;
   at: number;
+  source?: AnswerSource;
+  sourceQuestionId?: string;
 }
 
 /** Keep the answer log bounded so localStorage never becomes a problem. */
 const ANSWER_LOG_LIMIT = 500;
 
 export const XP_PER_CORRECT = 10;
-export const XP_LEVEL_BONUS = 25;
-export const XP_PERFECT_BONUS = 20;
 
-export function starsFor(accuracy: number): number {
-  if (accuracy >= 0.999) return 3;
-  if (accuracy >= 0.8) return 2;
-  if (accuracy >= 0.6) return 1;
-  return 0;
-}
+/**
+ * XP is stored in points but shown in dollars, the unit the job keeps score in.
+ * One point of XP is $10 of end-of-year bonus, so a correct fundamentals answer
+ * banks $100 and a clean level run is worth a few hundred more.
+ */
+export const BONUS_PER_XP = 10;
 
 function dayKey(ts: number): string {
   const d = new Date(ts);
@@ -65,9 +67,16 @@ interface ProgressState {
   levels: Record<string, LevelProgress>;
   mastery: Record<string, ConceptMastery>;
   answerLog: AnswerRecord[];
+  reviewQueue: ReviewQueue;
   hydrated: boolean;
 
-  recordAnswer: (question: Question, levelId: string, correct: boolean) => void;
+  recordAnswer: (
+    question: Question,
+    levelId: string,
+    correct: boolean,
+    source?: AnswerSource,
+    sourceQuestionId?: string,
+  ) => void;
   completeLevel: (levelId: string, accuracy: number) => { xpEarned: number; stars: number };
   setDailyGoal: (goal: number) => void;
   resetProgress: () => void;
@@ -85,6 +94,7 @@ const initialState = {
   levels: {} as Record<string, LevelProgress>,
   mastery: initialMastery(),
   answerLog: [] as AnswerRecord[],
+  reviewQueue: {} as ReviewQueue,
 };
 
 /** Advance the streak for activity at `now`, returning the streak fields. */
@@ -107,7 +117,7 @@ export const useProgress = create<ProgressState>()(
       ...initialState,
       hydrated: false,
 
-      recordAnswer: (question, levelId, correct) => {
+      recordAnswer: (question, levelId, correct, source = "level", sourceQuestionId = question.id) => {
         const now = Date.now();
         const state = get();
 
@@ -126,9 +136,18 @@ export const useProgress = create<ProgressState>()(
         set({
           mastery,
           xp: state.xp + xpGain,
+          reviewQueue: applyReviewAnswer(state.reviewQueue, {
+            sourceQuestionId,
+            servedQuestionId: question.id,
+            levelId,
+            conceptIds: question.concepts,
+            correct,
+            source,
+            answeredAt: now,
+          }),
           answerLog: [
             ...state.answerLog,
-            { questionId: question.id, levelId, correct, at: now },
+            { questionId: question.id, sourceQuestionId, levelId, correct, at: now, source },
           ].slice(-ANSWER_LOG_LIMIT),
           ...(streak ?? {}),
         });
@@ -137,32 +156,11 @@ export const useProgress = create<ProgressState>()(
       completeLevel: (levelId, accuracy) => {
         const now = Date.now();
         const state = get();
-        const prior = state.levels[levelId];
-        const stars = starsFor(accuracy);
-        const bestAccuracy = Math.max(prior?.bestAccuracy ?? 0, accuracy);
-
-        // Completion bonuses are only paid the first time, so replaying a level
-        // for practice cannot be farmed for XP.
-        const firstCompletion = !prior || prior.completions === 0;
-        const xpEarned =
-          (firstCompletion ? XP_LEVEL_BONUS : 0) + (accuracy >= 0.999 ? XP_PERFECT_BONUS : 0);
-
-        set({
-          xp: state.xp + xpEarned,
-          levels: {
-            ...state.levels,
-            [levelId]: {
-              levelId,
-              completions: (prior?.completions ?? 0) + 1,
-              bestAccuracy,
-              lastAccuracy: accuracy,
-              stars: Math.max(prior?.stars ?? 0, stars),
-              lastPlayed: now,
-            },
-          },
-        });
-
-        return { xpEarned, stars };
+        const transition = completeLevelTransition(state, levelId, accuracy, now);
+        if (transition.levels !== state.levels) {
+          set({ xp: transition.xp, levels: transition.levels });
+        }
+        return transition.result;
       },
 
       setDailyGoal: (dailyGoal) => set({ dailyGoal }),
@@ -171,7 +169,19 @@ export const useProgress = create<ProgressState>()(
     }),
     {
       name: "alpha-progress-v1",
+      version: 2,
       storage: createJSONStorage(() => localStorage),
+      migrate: (persisted, version) => {
+        const saved = persisted as Partial<ProgressState>;
+        if (version < 2) {
+          return {
+            ...saved,
+            reviewQueue: migrateReviewQueue(undefined, saved.answerLog ?? []),
+            levels: normalizeLevelProgress(saved.levels),
+          } as ProgressState;
+        }
+        return persisted as ProgressState;
+      },
       partialize: (state) => {
         // `hydrated` is a runtime-only flag; persisting it would make a reload
         // think it had already rehydrated.
@@ -187,6 +197,8 @@ export const useProgress = create<ProgressState>()(
           if (!mastery[concept.id]) mastery[concept.id] = blankMastery(concept.id);
         }
         state.mastery = mastery;
+        state.reviewQueue = migrateReviewQueue(state.reviewQueue, state.answerLog ?? []);
+        state.levels = normalizeLevelProgress(state.levels);
         state.hydrated = true;
       },
     },

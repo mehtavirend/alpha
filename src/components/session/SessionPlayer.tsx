@@ -33,6 +33,7 @@ export function SessionPlayer({
   title,
   crumbs,
   mode,
+  sourceQuestionIds = {},
 }: {
   questions: Question[];
   /** Used to tag the answer log and review items. */
@@ -41,10 +42,11 @@ export function SessionPlayer({
   /** Breadcrumb trail, coarse to fine. */
   crumbs: string[];
   mode: "level" | "review";
+  sourceQuestionIds?: Record<string, string>;
 }) {
   const router = useRouter();
   const plan = usePlan();
-  const session = useSession(questions, levelId, mode);
+  const session = useSession(questions, levelId, mode, sourceQuestionIds);
   const completeLevel = useProgress((s) => s.completeLevel);
   const hydrated = useHydrated();
   const priorCompletion = useProgress((s) => s.levels[levelId]?.completions ?? 0);

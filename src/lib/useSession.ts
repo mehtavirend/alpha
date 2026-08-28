@@ -4,20 +4,19 @@ import { useCallback, useMemo, useState } from "react";
 import type { Question } from "@/content/types";
 import { DIFFICULTY_WEIGHT } from "@/content/types";
 import { emptyAnswer, grade, isAnswerComplete, type AnswerValue, type GradeResult } from "@/lib/grade";
+import { advanceOnePass } from "@/lib/sessionState";
+import type { AnswerSource } from "@/lib/reviewQueue";
 import { useProgress, XP_PER_CORRECT } from "@/store/progress";
 
 export type SessionPhase = "answering" | "feedback" | "done";
 
 interface SessionInternal {
-  queue: Question[];
   index: number;
   phase: SessionPhase;
   answer: AnswerValue;
   result?: GradeResult;
-  /** questionId -> was it correct on the FIRST attempt. Drives accuracy and mastery. */
+  /** questionId -> outcome from its single level or review attempt. */
   outcomes: Record<string, boolean>;
-  /** Questions already re-queued once, so a miss cannot loop forever. */
-  retried: string[];
   combo: number;
   bestCombo: number;
   xpEarned: number;
@@ -40,7 +39,8 @@ export interface SessionApi {
   accuracy: number;
   answeredCount: number;
   canSubmit: boolean;
-  isRetry: boolean;
+  /** Outcome per question id, for the session roster and permanent score. */
+  outcomes: Record<string, boolean>;
   setAnswer: (answer: AnswerValue) => void;
   submit: () => void;
   advance: () => void;
@@ -49,27 +49,28 @@ export interface SessionApi {
 /**
  * Drives one run through a set of questions.
  *
- * Two rules make the loop feel like the mobile app: a missed question comes back
- * once at the end of the queue so the session ends on a success, and only the
- * FIRST attempt at a question counts toward accuracy and mastery — otherwise the
- * retry would quietly launder every mistake.
+ * Every supplied question appears once. Misses become persistent weakness work
+ * through the progress store instead of being requeued inside the level.
  */
-export function useSession(questions: Question[], levelId: string): SessionApi {
+export function useSession(
+  questions: Question[],
+  levelId: string,
+  source: AnswerSource = "level",
+  sourceQuestionIds: Record<string, string> = {},
+): SessionApi {
   const recordAnswer = useProgress((s) => s.recordAnswer);
 
   const [state, setState] = useState<SessionInternal>(() => ({
-    queue: questions,
     index: 0,
     phase: "answering",
     answer: emptyAnswer(questions[0]),
     outcomes: {},
-    retried: [],
     combo: 0,
     bestCombo: 0,
     xpEarned: 0,
   }));
 
-  const question = state.queue[Math.min(state.index, state.queue.length - 1)];
+  const question = questions[Math.min(state.index, questions.length - 1)];
 
   const setAnswer = useCallback((answer: AnswerValue) => {
     setState((s) => (s.phase === "answering" ? { ...s, answer } : s));
@@ -78,18 +79,15 @@ export function useSession(questions: Question[], levelId: string): SessionApi {
   const submit = useCallback(() => {
     setState((s) => {
       if (s.phase !== "answering") return s;
-      const current = s.queue[s.index];
+      const current = questions[s.index];
       const result = grade(current, s.answer);
-      const isFirstAttempt = !(current.id in s.outcomes);
-
-      if (isFirstAttempt) {
-        // Mastery is updated from first attempts only, outside of render.
-        queueMicrotask(() => recordAnswer(current, levelId, result.correct));
-      }
+      queueMicrotask(() =>
+        recordAnswer(current, levelId, result.correct, source, sourceQuestionIds[current.id] ?? current.id),
+      );
 
       const combo = result.correct ? s.combo + 1 : 0;
       const xpGain =
-        result.correct && isFirstAttempt
+        result.correct
           ? Math.round(XP_PER_CORRECT * DIFFICULTY_WEIGHT[current.difficulty])
           : 0;
 
@@ -100,39 +98,28 @@ export function useSession(questions: Question[], levelId: string): SessionApi {
         combo,
         bestCombo: Math.max(s.bestCombo, combo),
         xpEarned: s.xpEarned + xpGain,
-        outcomes: isFirstAttempt
-          ? { ...s.outcomes, [current.id]: result.correct }
-          : s.outcomes,
+        outcomes: { ...s.outcomes, [current.id]: result.correct },
       };
     });
-  }, [levelId, recordAnswer]);
+  }, [levelId, questions, recordAnswer, source, sourceQuestionIds]);
 
   const advance = useCallback(() => {
     setState((s) => {
       if (s.phase !== "feedback") return s;
-      const current = s.queue[s.index];
-      const missed = !s.result?.correct;
-      const shouldRequeue = missed && !s.retried.includes(current.id);
-
-      const queue = shouldRequeue ? [...s.queue, current] : s.queue;
-      const retried = shouldRequeue ? [...s.retried, current.id] : s.retried;
-      const index = s.index + 1;
-
-      if (index >= queue.length) {
-        return { ...s, queue, retried, index, phase: "done", result: undefined };
+      const next = advanceOnePass(s.index, questions.length);
+      if (next.done) {
+        return { ...s, index: next.index, phase: "done", result: undefined };
       }
 
       return {
         ...s,
-        queue,
-        retried,
-        index,
+        index: next.index,
         phase: "answering",
         result: undefined,
-        answer: emptyAnswer(queue[index]),
+        answer: emptyAnswer(questions[next.index]),
       };
     });
-  }, []);
+  }, [questions]);
 
   const answeredCount = Object.keys(state.outcomes).length;
   const correctCount = Object.values(state.outcomes).filter(Boolean).length;
@@ -148,7 +135,7 @@ export function useSession(questions: Question[], levelId: string): SessionApi {
     phase: state.phase,
     answer: state.answer,
     result: state.result,
-    progress: state.queue.length === 0 ? 0 : state.index / state.queue.length,
+    progress: questions.length === 0 ? 0 : state.index / questions.length,
     segment: Math.min(answeredCount, questions.length - 1),
     totalSegments: questions.length,
     combo: state.combo,
@@ -157,9 +144,7 @@ export function useSession(questions: Question[], levelId: string): SessionApi {
     accuracy,
     answeredCount,
     canSubmit,
-    // True only for the requeued second pass — not the moment after submitting
-    // a first attempt, which would otherwise remount the card mid-feedback.
-    isRetry: question ? state.retried.includes(question.id) : false,
+    outcomes: state.outcomes,
     setAnswer,
     submit,
     advance,

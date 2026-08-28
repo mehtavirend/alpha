@@ -1,7 +1,15 @@
-import type { Concept, Level, Question } from "@/content/types";
-import { ALL_CONCEPTS, ALL_LEVELS, getConcept, getModule, questionsForConcept } from "@/content";
+import type { Concept, Level, ModuleId, Question } from "@/content/types";
+import {
+  ALL_CONCEPTS,
+  ALL_LEVELS,
+  getConcept,
+  getLevel,
+  getQuestion,
+  questionsForConcept,
+} from "@/content";
 import { band, effectiveStrength, type ConceptMastery } from "@/lib/mastery";
-import { isCleared, levelStatus } from "@/lib/progression";
+import { levelStatus } from "@/lib/progression";
+import { selectReviewQuestion, type ReviewQueue } from "@/lib/reviewQueue";
 import type { LevelProgress } from "@/store/progress";
 
 export interface Recommendation {
@@ -10,13 +18,19 @@ export interface Recommendation {
   reason: string;
   /** Internal ranking score, exposed for debugging and tie-break display. */
   score: number;
-  kind: "next" | "reinforce" | "retry";
+  kind: "next";
 }
 
 interface AdaptiveInput {
   mastery: Record<string, ConceptMastery>;
   levels: Record<string, LevelProgress>;
   now?: number;
+  /**
+   * Module ids the account can actually open. Omit to allow everything. The
+   * recommender must never point at a level behind the paywall, or the primary
+   * action on the page becomes a dead end.
+   */
+  allowedModules?: Set<ModuleId>;
 }
 
 /** Mean effective strength across a level's concepts, ignoring untouched ones. */
@@ -38,12 +52,8 @@ function levelStrength(
 }
 
 /**
- * Rank every playable level and return the best few.
- *
- * The scoring blends three pressures: keep the student moving forward on the
- * path, pull them back to concepts that have decayed or never landed, and offer
- * a retry when a level was cleared sloppily. Forward progress dominates early,
- * because a student with no history has no weaknesses to target yet.
+ * Rank unlocked, uncompleted levels. Weakness reinforcement is intentionally
+ * kept in review so a permanent curriculum result can never become a replay.
  */
 export function rankLevels(input: AdaptiveInput): Recommendation[] {
   const { mastery, levels } = input;
@@ -51,55 +61,29 @@ export function rankLevels(input: AdaptiveInput): Recommendation[] {
   const results: Recommendation[] = [];
 
   for (const [index, level] of ALL_LEVELS.entries()) {
+    if (input.allowedModules && !input.allowedModules.has(level.moduleId)) continue;
     const status = levelStatus(level, levels);
     if (status === "locked") continue;
 
     const progress = levels[level.id];
-    const cleared = isCleared(status);
+    if ((progress?.completions ?? 0) > 0) continue;
     const { mean, sampled } = levelStrength(level, mastery, now);
 
-    let score: number;
-    let kind: Recommendation["kind"];
-    let reason: string;
+    let score = 100 - index * 1.5;
+    let reason = `Continue your curriculum`;
 
-    const moduleName = getModule(level.moduleId)?.name ?? "";
-
-    if (!cleared) {
-      // New ground. Curriculum order is the primary signal.
-      score = 100 - index * 1.5;
-      kind = "next";
-      reason =
-        progress && progress.completions === 0
-          ? `Pick up where you left off in ${moduleName}`
-          : `Next up in ${moduleName}`;
-
-      // Readiness: if the prerequisite concepts are shaky, this level is a
-      // stretch. Nudge it down rather than blocking it outright.
-      if (sampled > 0 && mean < 0.45) {
-        score -= 18;
-        reason = `A stretch from where you are — take it slowly`;
-      }
-    } else if (progress && progress.stars < 3 && progress.bestAccuracy < 0.85) {
-      score = 55 + (1 - progress.bestAccuracy) * 30;
-      kind = "retry";
-      reason = `Retry ${level.title} — best run was ${Math.round(
-        progress.bestAccuracy * 100,
-      )}%`;
-    } else {
-      // Cleared cleanly. Only worth revisiting if the concepts have decayed.
-      score = 20 + (1 - mean) * 45;
-      kind = "reinforce";
-      const weakest = weakestConceptIn(level, mastery, now);
-      reason = weakest
-        ? `Reinforce ${weakest.name} — it has gone stale`
-        : `Reinforce ${level.title}`;
+    // Readiness only nudges ordering among new levels. It never redirects the
+    // student to completed work.
+    if (sampled > 0 && mean < 0.45) {
+      score -= 18;
+      reason = `Build the next layer carefully`;
     }
 
     // Decay pressure applies everywhere: a level full of shaky concepts is more
     // valuable than the same level full of solid ones.
     if (sampled > 0) score += (1 - mean) * 20;
 
-    results.push({ level, reason, score, kind });
+    results.push({ level, reason, score, kind: "next" });
   }
 
   return results.sort((a, b) => b.score - a.score);
@@ -119,8 +103,11 @@ export interface ConceptSignal {
 export function conceptSignals(
   mastery: Record<string, ConceptMastery>,
   now: number = Date.now(),
+  allowedModules?: Set<ModuleId>,
 ): ConceptSignal[] {
-  return ALL_CONCEPTS.map((concept) => {
+  return ALL_CONCEPTS.filter(
+    (concept) => !allowedModules || allowedModules.has(concept.moduleId),
+  ).map((concept) => {
     const m = mastery[concept.id];
     const safe: ConceptMastery = m ?? {
       conceptId: concept.id,
@@ -143,32 +130,17 @@ export function weakConcepts(
   mastery: Record<string, ConceptMastery>,
   limit = 5,
   now: number = Date.now(),
+  allowedModules?: Set<ModuleId>,
 ): ConceptSignal[] {
-  return conceptSignals(mastery, now)
+  return conceptSignals(mastery, now, allowedModules)
     .filter((s) => s.mastery.attempts > 0)
     .sort((a, b) => a.strength - b.strength)
     .slice(0, limit);
 }
 
-function weakestConceptIn(
-  level: Level,
-  mastery: Record<string, ConceptMastery>,
-  now: number,
-): Concept | undefined {
-  const ids = new Set(level.questions.flatMap((q) => q.concepts));
-  let best: { concept: Concept; strength: number } | undefined;
-  for (const id of ids) {
-    const m = mastery[id];
-    const concept = getConcept(id);
-    if (!m || !concept || m.attempts === 0) continue;
-    const strength = effectiveStrength(m, now);
-    if (!best || strength < best.strength) best = { concept, strength };
-  }
-  return best?.concept;
-}
-
 export interface PracticeSession {
   questions: Question[];
+  sourceQuestionIds: Record<string, string>;
   /** Concepts the drill is aimed at, in priority order. */
   targets: Concept[];
 }
@@ -182,23 +154,71 @@ export interface PracticeSession {
  */
 export function buildPracticeSession(
   mastery: Record<string, ConceptMastery>,
+  reviewQueue: ReviewQueue,
   recentlyCorrect: Set<string>,
   size = 8,
   now: number = Date.now(),
+  allowedModules?: Set<ModuleId>,
 ): PracticeSession {
-  const targets = weakConcepts(mastery, 4, now);
+  const open = Object.values(reviewQueue)
+    .map((item) => {
+      const question = getQuestion(item.sourceQuestionId);
+      const level = getLevel(item.levelId);
+      if (!question || !level) return null;
+      if (allowedModules && !allowedModules.has(level.moduleId)) return null;
+      const primary = mastery[question.concepts[0]];
+      return {
+        item,
+        question,
+        strength: primary ? effectiveStrength(primary, now) : 0.3,
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+    .sort(
+      (a, b) =>
+        a.strength - b.strength ||
+        a.item.firstMissedAt - b.item.firstMissedAt,
+    );
+
+  const weak = weakConcepts(mastery, 4, now, allowedModules);
+  const targetIds = new Set<string>();
+  for (const entry of open) targetIds.add(entry.question.concepts[0]);
+  for (const signal of weak) targetIds.add(signal.concept.id);
+  const targets = [...targetIds]
+    .map((id) => getConcept(id))
+    .filter((concept): concept is Concept => !!concept)
+    .slice(0, 4);
+
   const seen = new Set<string>();
+  const unresolved: Question[] = [];
+  const sourceQuestionIds: Record<string, string> = {};
   const primary: Question[] = [];
   const fallback: Question[] = [];
 
-  for (const signal of targets) {
-    for (const question of questionsForConcept(signal.concept.id)) {
+  for (const entry of open) {
+    const selection = selectReviewQuestion(entry.item, {
+      questions: ALL_LEVELS.flatMap((level) => level.questions),
+      recentlyCorrect,
+      allowedModules,
+    });
+    if (!selection || seen.has(selection.question.id)) continue;
+    seen.add(selection.question.id);
+    unresolved.push(selection.question);
+    sourceQuestionIds[selection.question.id] = selection.sourceQuestionId;
+  }
+
+  for (const concept of targets) {
+    for (const question of questionsForConcept(concept.id)) {
       if (seen.has(question.id)) continue;
+      const level = ALL_LEVELS.find((candidate) =>
+        candidate.questions.some((item) => item.id === question.id),
+      );
+      if (!level || (allowedModules && !allowedModules.has(level.moduleId))) continue;
       seen.add(question.id);
       (recentlyCorrect.has(question.id) ? fallback : primary).push(question);
     }
   }
 
-  const questions = [...primary, ...fallback].slice(0, size);
-  return { questions, targets: targets.map((t) => t.concept) };
+  const questions = [...unresolved, ...primary, ...fallback].slice(0, size);
+  return { questions, targets, sourceQuestionIds };
 }
