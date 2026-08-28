@@ -77,3 +77,4 @@ export const TOTAL_LEVELS = ALL_LEVELS.length;
 export const TOTAL_QUESTIONS = ALL_QUESTIONS.length;
 
 export * from "./types";
+export * from "./validate";
