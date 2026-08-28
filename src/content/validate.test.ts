@@ -118,6 +118,19 @@ test("rejects an impact line with a non-finite answer", () => {
   assert.ok(issueCodes(curriculum).includes("invalid-answer"));
 });
 
+test("rejects a direction-mode impact answer outside negative one through one", () => {
+  const curriculum = makeValidCurriculum();
+  const question: Extract<Question, { kind: "impact" }> = {
+    ...curriculum.modules[0].levels[0].questions[0],
+    kind: "impact",
+    mode: "direction",
+    lines: [{ id: "income", label: "Income statement", answer: 2 }],
+  };
+  curriculum.modules[0].levels[0].questions[0] = question;
+
+  assert.ok(issueCodes(curriculum).includes("invalid-answer"));
+});
+
 test("rejects a choice option missing a rebuttal", () => {
   const curriculum = makeValidCurriculum();
   const question = curriculum.modules[0].levels[0].questions[0] as Extract<Question, { kind: "choice" }>;
@@ -140,6 +153,35 @@ test("rejects duplicate normalized prompts", () => {
   curriculum.modules[0].levels[0].questions[1].prompt = "  question 0-0-0?  ";
 
   assert.ok(issueCodes(curriculum).includes("duplicate-prompt"));
+});
+
+test("normalizes prompts independently of runtime locale behavior", () => {
+  const curriculum = makeValidCurriculum();
+  curriculum.modules[0].levels[0].questions[1].prompt = "QUESTION 0-0-0?";
+  const originalToLocaleLowerCase = String.prototype.toLocaleLowerCase;
+  String.prototype.toLocaleLowerCase = function () {
+    return this.toString();
+  };
+
+  try {
+    assert.ok(issueCodes(curriculum).includes("duplicate-prompt"));
+  } finally {
+    String.prototype.toLocaleLowerCase = originalToLocaleLowerCase;
+  }
+});
+
+test("rejects an empty module icon", () => {
+  const curriculum = makeValidCurriculum();
+  curriculum.modules[0].icon = " ";
+
+  assert.ok(issueCodes(curriculum).includes("empty-content"));
+});
+
+test("rejects a module icon containing an em dash", () => {
+  const curriculum = makeValidCurriculum();
+  curriculum.modules[0].icon = String.fromCodePoint(0x2014);
+
+  assert.ok(issueCodes(curriculum).includes("em-dash"));
 });
 
 test("rejects an em dash anywhere in user-visible question content", () => {

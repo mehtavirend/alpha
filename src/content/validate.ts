@@ -61,7 +61,7 @@ function validateText(
 }
 
 function normalizePrompt(prompt: string) {
-  return prompt.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+  return prompt.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 function trackId(
@@ -193,8 +193,14 @@ function validateQuestion(
         const linePath = `${path}.lines[${lineIndex}]`;
         trackId(seenLineIds, line.id, `${linePath}.id`, issues);
         validateText(line.label, `${linePath}.label`, issues);
-        if (!Number.isFinite(line.answer)) {
-          addIssue(issues, "invalid-answer", `${linePath}.answer`, "Impact answers must be finite.");
+        const validDirectionAnswer = question.mode !== "direction" || [-1, 0, 1].includes(line.answer);
+        if (!Number.isFinite(line.answer) || !validDirectionAnswer) {
+          addIssue(
+            issues,
+            "invalid-answer",
+            `${linePath}.answer`,
+            "Impact answers must be finite. Direction-mode answers must be negative one, zero, or one.",
+          );
         }
         if (line.tolerance !== undefined && (!Number.isFinite(line.tolerance) || line.tolerance < 0)) {
           addIssue(
@@ -244,6 +250,7 @@ export function validateCurriculum(
     validateText(module.name, `${modulePath}.name`, issues);
     validateText(module.tagline, `${modulePath}.tagline`, issues);
     validateText(module.description, `${modulePath}.description`, issues);
+    validateText(module.icon, `${modulePath}.icon`, issues);
 
     module.concepts.forEach((concept, conceptIndex) => {
       const conceptPath = `${modulePath}.concepts[${conceptIndex}]`;
