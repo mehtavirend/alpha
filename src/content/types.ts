@@ -7,7 +7,7 @@
  * the curriculum are compile errors rather than runtime surprises.
  */
 
-export type ModuleId = "accounting" | "valuation" | "dcf" | "ma" | "lbo";
+export type ModuleId = "accounting" | "valuation" | "dcf" | "ma" | "lbo" | "restructuring";
 
 /** A single testable idea. Mastery is tracked per concept, not per question. */
 export interface Concept {

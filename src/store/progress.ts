@@ -168,7 +168,7 @@ export const useProgress = create<ProgressState>()(
       resetProgress: () => set({ ...initialState, mastery: initialMastery() }),
     }),
     {
-      name: "alpha-progress-v1",
+      name: "alpha-progress-v2",
       version: 2,
       storage: createJSONStorage(() => localStorage),
       migrate: (persisted, version) => {
