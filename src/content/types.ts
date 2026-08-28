@@ -77,7 +77,7 @@ export interface NumericQuestion extends QuestionBase {
   format?: string;
 }
 
-/** Put the steps in the right order — used for process questions (DCF, LBO). */
+/** Put the steps in the right order, used for process questions (DCF, LBO). */
 export interface OrderQuestion extends QuestionBase {
   kind: "order";
   /** Authored in the CORRECT order; the session shuffles for display. */
@@ -85,7 +85,7 @@ export interface OrderQuestion extends QuestionBase {
 }
 
 /**
- * Multi-line grid question — the "what happens to the three statements" format.
+ * Multi-line grid question, the "what happens to the three statements" format.
  *
  * `mode` controls the input affordance:
  *  - `delta`     direction toggle plus a magnitude field (default)
@@ -107,12 +107,36 @@ export interface ImpactQuestion extends QuestionBase {
   unit?: string;
 }
 
+export interface ModelLine {
+  id: string;
+  label: string;
+  response: "direction" | "delta" | "value";
+  answer: number;
+  tolerance?: number;
+  unit?: string;
+}
+
+export interface ModelSection {
+  id: string;
+  title: string;
+  note?: string;
+  lines: ModelLine[];
+}
+
+/** Grouped workbook question for linked statements and transaction models. */
+export interface ModelQuestion extends QuestionBase {
+  kind: "model";
+  unit?: string;
+  sections: ModelSection[];
+}
+
 export type Question =
   | ChoiceQuestion
   | MultiQuestion
   | NumericQuestion
   | OrderQuestion
-  | ImpactQuestion;
+  | ImpactQuestion
+  | ModelQuestion;
 
 export type QuestionKind = Question["kind"];
 
@@ -133,7 +157,7 @@ export interface Module {
   name: string;
   /** Short tagline for the path header. */
   tagline: string;
-  /** Why this matters in recruiting — shown on the module header. */
+  /** Why this matters in recruiting, shown on the module header. */
   description: string;
   /** Tailwind-friendly accent, used for the track color. */
   accent: string;

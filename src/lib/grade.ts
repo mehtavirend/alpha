@@ -6,7 +6,8 @@ export type AnswerValue =
   | { kind: "multi"; optionIds: string[] }
   | { kind: "numeric"; value: number | null }
   | { kind: "order"; stepIds: string[] }
-  | { kind: "impact"; lines: Record<string, number | null> };
+  | { kind: "impact"; lines: Record<string, number | null> }
+  | { kind: "model"; lines: Record<string, number | null> };
 
 export interface GradeResult {
   correct: boolean;
@@ -21,7 +22,7 @@ function numberMatches(value: number | null, answer: number, tolerance?: number)
   return Math.abs(value - answer) <= (tolerance ?? DEFAULT_TOLERANCE);
 }
 
-/** Blank answer for a question — what the session starts each card with. */
+/** Blank answer for a question, what the session starts each card with. */
 export function emptyAnswer(question: Question): AnswerValue {
   switch (question.kind) {
     case "choice":
@@ -36,6 +37,13 @@ export function emptyAnswer(question: Question): AnswerValue {
       return {
         kind: "impact",
         lines: Object.fromEntries(question.lines.map((l) => [l.id, null])),
+      };
+    case "model":
+      return {
+        kind: "model",
+        lines: Object.fromEntries(
+          question.sections.flatMap((section) => section.lines.map((line) => [line.id, null])),
+        ),
       };
   }
 }
@@ -58,6 +66,16 @@ export function isAnswerComplete(question: Question, answer: AnswerValue): boole
           const v = answer.lines[l.id];
           return v !== null && v !== undefined && !Number.isNaN(v);
         })
+      );
+    case "model":
+      return (
+        answer.kind === "model" &&
+        question.sections.every((section) =>
+          section.lines.every((line) => {
+            const value = answer.lines[line.id];
+            return value !== null && value !== undefined && Number.isFinite(value);
+          }),
+        )
       );
   }
 }
@@ -99,6 +117,16 @@ export function grade(question: Question, answer: AnswerValue): GradeResult {
       const parts: Record<string, boolean> = {};
       for (const line of question.lines) {
         parts[line.id] = numberMatches(answer.lines[line.id] ?? null, line.answer, line.tolerance);
+      }
+      return { correct: Object.values(parts).every(Boolean), parts };
+    }
+    case "model": {
+      if (answer.kind !== "model") return { correct: false };
+      const parts: Record<string, boolean> = {};
+      for (const section of question.sections) {
+        for (const line of section.lines) {
+          parts[line.id] = numberMatches(answer.lines[line.id] ?? null, line.answer, line.tolerance);
+        }
       }
       return { correct: Object.values(parts).every(Boolean), parts };
     }

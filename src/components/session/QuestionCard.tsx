@@ -3,81 +3,72 @@
 import type { Question } from "@/content/types";
 import { getConcept } from "@/content";
 import type { AnswerValue, GradeResult } from "@/lib/grade";
-import { cx } from "@/components/ui/primitives";
-import { ChoiceInput, ImpactInput, MultiInput, NumericInput, OrderInput } from "./inputs";
+import { Tag } from "@/components/ui/primitives";
+import { ChoiceInput, ImpactInput, ModelInput, MultiInput, NumericInput, OrderInput } from "./inputs";
 
-const KIND_LABEL: Record<Question["kind"], string> = {
+export const KIND_LABEL: Record<Question["kind"], string> = {
   choice: "Multiple choice",
-  multi: "Select all that apply",
+  multi: "Select all",
   numeric: "Calculation",
   order: "Sequence",
   impact: "Statement impact",
+  model: "Workbook model",
 };
 
 const DIFFICULTY_LABEL: Record<string, string> = {
   fundamentals: "Fundamentals",
   core: "Core",
-  advanced: "Advanced",
+  advanced: "Analytical",
   interview: "Interview",
 };
+
+/**
+ * The three tags answer different questions, so they are coloured differently:
+ * format is incidental, the concept is what mastery is tracked against, and
+ * difficulty climbs from green through to a filled navy at interview level.
+ */
+const DIFFICULTY_TONE = {
+  fundamentals: "linked",
+  core: "input",
+  advanced: "brass",
+  interview: "solid",
+} as const;
 
 export function QuestionCard({
   question,
   answer,
   onChange,
   result,
-  isRetry,
 }: {
   question: Question;
   answer: AnswerValue;
   onChange: (a: AnswerValue) => void;
   result?: GradeResult;
-  isRetry: boolean;
 }) {
   const concept = getConcept(question.concepts[0]);
 
   return (
-    <article>
-      <div className="mono flex flex-wrap items-center gap-3 text-[11px] uppercase tracking-[0.12em] text-[var(--ink-3)]">
-        <span>{KIND_LABEL[question.kind]}</span>
-        {concept ? (
-          <>
-            <span className="h-3 w-px bg-[var(--rule-strong)]" />
-            <span>{concept.name}</span>
-          </>
-        ) : null}
-        <span className="h-3 w-px bg-[var(--rule-strong)]" />
-        <span
-          className={cx(
-            question.difficulty === "interview" && "text-[var(--accent)]",
-          )}
-        >
+    <article className="sheet px-5 py-6 md:px-9 md:py-8">
+      <div className="flex flex-wrap items-center gap-2">
+        <Tag tone="quiet">{KIND_LABEL[question.kind]}</Tag>
+        {concept ? <Tag tone="navy">{concept.name}</Tag> : null}
+        <Tag tone={DIFFICULTY_TONE[question.difficulty]}>
           {DIFFICULTY_LABEL[question.difficulty]}
-        </span>
-        {isRetry ? (
-          <>
-            <span className="h-3 w-px bg-[var(--rule-strong)]" />
-            <span className="text-[var(--danger)]">Second look</span>
-          </>
-        ) : null}
+        </Tag>
       </div>
 
-      <h1
-        className={cx(
-          "tight mt-6 text-[29px] font-semibold leading-[1.24]",
-          result && !result.correct && "animate-nudge",
-        )}
-      >
+      {/* The serif asks the question; every control below answers in the sans. */}
+      <h1 className="serif mt-5 text-[24px] leading-[1.3] md:text-[29px] md:leading-[1.28]">
         {question.prompt}
       </h1>
 
       {question.context ? (
-        <div className="mt-6 border-l-2 border-[var(--rule-strong)] pl-5">
-          <p className="text-[14.5px] leading-[1.65] text-[var(--ink-2)]">{question.context}</p>
+        <div className="mt-5 rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--sheet-2)] px-4 py-3.5">
+          <p className="text-[14px] leading-[1.65] text-[var(--ink-2)]">{question.context}</p>
         </div>
       ) : null}
 
-      <div className="mt-9">
+      <div className="mt-7">
         <QuestionInput
           question={question}
           answer={answer}
@@ -120,6 +111,10 @@ function QuestionInput({
     case "impact":
       return answer.kind === "impact" ? (
         <ImpactInput question={question} answer={answer} onChange={onChange} result={result} />
+      ) : null;
+    case "model":
+      return answer.kind === "model" ? (
+        <ModelInput question={question} answer={answer} onChange={onChange} result={result} />
       ) : null;
   }
 }

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import type {
   ChoiceQuestion,
   ImpactQuestion,
+  ModelLine,
+  ModelQuestion,
   MultiQuestion,
   NumericQuestion,
   OrderQuestion,
@@ -24,25 +26,32 @@ type RowState = "idle" | "picked" | "correct" | "wrong";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
-/** Every selectable row in a session shares this shell. */
+/**
+ * Every selectable row in a session shares this shell.
+ *
+ * Picked rows are blue, following the model-formatting convention the questions
+ * themselves are about: blue is the value the analyst supplied by hand. Green
+ * and red only ever appear after grading.
+ */
 function rowShell(state: RowState, interactive: boolean): string {
   return cx(
-    "relative flex w-full items-start gap-4 rounded-[7px] border px-4 py-3.5 text-left transition-all duration-150",
-    state === "idle" && "border-[var(--rule-strong)] bg-[var(--surface)]",
-    state === "idle" && interactive && "hover:border-[var(--ink-3)] hover:bg-[var(--paper-2)]",
-    state === "picked" && "border-[var(--ink)] bg-[var(--paper-2)]",
-    state === "correct" && "border-[var(--accent)] bg-[var(--accent-soft)]",
-    state === "wrong" && "border-[var(--danger)] bg-[var(--danger-soft)]",
+    "relative flex w-full items-start gap-4 rounded-[var(--radius-sm)] border px-4 py-3.5 text-left transition-all duration-150",
+    interactive && "cursor-pointer",
+    state === "idle" && "border-[var(--rule-2)] bg-[var(--sheet)]",
+    state === "idle" && interactive && "hover:border-[var(--ink-3)] hover:bg-[var(--sheet-2)]",
+    state === "picked" && "border-[var(--input)] bg-[var(--input-soft)]",
+    state === "correct" && "border-[var(--linked)] bg-[var(--linked-soft)]",
+    state === "wrong" && "border-[var(--flag)] bg-[var(--flag-soft)]",
   );
 }
 
 function badge(state: RowState): string {
   return cx(
     "mono mt-[1px] flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[4px] border text-[11px] transition-colors",
-    state === "idle" && "border-[var(--rule-strong)] text-[var(--ink-3)]",
-    state === "picked" && "border-[var(--ink)] bg-[var(--ink)] text-white",
-    state === "correct" && "border-[var(--accent)] bg-[var(--accent)] text-white",
-    state === "wrong" && "border-[var(--danger)] bg-[var(--danger)] text-white",
+    state === "idle" && "border-[var(--rule-2)] text-[var(--ink-3)]",
+    state === "picked" && "border-[var(--input)] bg-[var(--input)] text-white",
+    state === "correct" && "border-[var(--linked)] bg-[var(--linked)] text-white",
+    state === "wrong" && "border-[var(--flag)] bg-[var(--flag)] text-white",
   );
 }
 
@@ -169,13 +178,13 @@ export function NumericInput({
       <div
         className={cx(
           "flex items-baseline gap-2.5 border-b-2 pb-3 transition-colors",
-          !submitted && "border-[var(--rule-strong)] focus-within:border-[var(--ink)]",
-          submitted && correct && "border-[var(--accent)]",
-          submitted && !correct && "border-[var(--danger)]",
+          !submitted && "border-[var(--rule-2)] focus-within:border-[var(--input)]",
+          submitted && correct && "border-[var(--linked)]",
+          submitted && !correct && "border-[var(--flag)]",
         )}
       >
         {dollars ? (
-          <span className="mono text-[26px] text-[var(--ink-4)]">$</span>
+          <span className="mono text-[26px] text-[var(--ink-3)]">$</span>
         ) : null}
         <input
           type="number"
@@ -191,16 +200,20 @@ export function NumericInput({
             })
           }
           placeholder="0"
-          className="mono w-full bg-transparent text-[32px] font-medium tracking-[-0.02em] outline-none placeholder:text-[var(--ink-4)] disabled:opacity-100"
+          className={cx(
+            "mono w-full bg-transparent text-[32px] font-medium tracking-[-0.02em] outline-none placeholder:text-[var(--ink-3)] disabled:opacity-100",
+            // Blue is the hardcode: a figure the analyst typed, not one derived.
+            !submitted && "text-[var(--input)]",
+          )}
         />
         {question.unit && !dollars ? (
           <span className="mono shrink-0 text-[15px] text-[var(--ink-3)]">{question.unit}</span>
         ) : null}
       </div>
-      <div className="mono mt-3 flex items-baseline justify-between text-[11.5px] text-[var(--ink-4)]">
+      <div className="mono mt-3 flex items-baseline justify-between text-[11.5px] text-[var(--ink-3)]">
         <span>{question.format ?? "Enter a number"}</span>
         {submitted && !correct ? (
-          <span className="text-[var(--accent)]">
+          <span className="text-[var(--linked)]">
             Answer {formatNumber(question.answer)}
             {question.unit && !dollars ? ` ${question.unit}` : ""}
           </span>
@@ -240,14 +253,14 @@ export function OrderInput({
 
   return (
     <div>
-      <div className="mono mb-3 text-[11px] uppercase tracking-[0.11em] text-[var(--ink-3)]">
+      <div className="mono mb-3 text-[11px] text-[var(--ink-3)]">
         Your sequence
       </div>
       <ol
         className={cx(
           "flex flex-col",
           placed.length === 0 &&
-            "rounded-[7px] border border-dashed border-[var(--rule-strong)]",
+            "rounded-[7px] border border-dashed border-[var(--rule-2)]",
         )}
       >
         {placed.length === 0 ? (
@@ -287,7 +300,7 @@ export function OrderInput({
 
       {!submitted && remaining.length > 0 ? (
         <div className="mt-7">
-          <div className="mono mb-3 text-[11px] uppercase tracking-[0.11em] text-[var(--ink-3)]">
+          <div className="mono mb-3 text-[11px] text-[var(--ink-3)]">
             Steps
           </div>
           <div className="flex flex-wrap gap-2">
@@ -296,7 +309,7 @@ export function OrderInput({
                 key={step.id}
                 type="button"
                 onClick={() => place(step.id)}
-                className="rounded-[6px] border border-[var(--rule-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-left text-[14px] leading-[1.45] transition-colors hover:border-[var(--ink)] hover:bg-[var(--paper-2)]"
+                className="rounded-[6px] border border-[var(--rule-2)] bg-[var(--sheet)] px-3.5 py-2.5 text-left text-[14px] leading-[1.45] transition-colors hover:border-[var(--ink)] hover:bg-[var(--sheet-2)]"
               >
                 {step.text}
               </button>
@@ -307,13 +320,13 @@ export function OrderInput({
 
       {submitted && !result?.correct ? (
         <div className="mt-6 border-t border-[var(--rule)] pt-5">
-          <div className="mono mb-3 text-[11px] uppercase tracking-[0.11em] text-[var(--accent)]">
+          <div className="mono mb-3 text-[11px] text-[var(--linked)]">
             Correct order
           </div>
           <ol className="flex flex-col gap-2">
             {question.steps.map((step, i) => (
               <li key={step.id} className="flex gap-3 text-[14px] leading-[1.5]">
-                <span className="mono shrink-0 text-[var(--ink-4)]">
+                <span className="mono shrink-0 text-[var(--ink-3)]">
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <span>{step.text}</span>
@@ -403,85 +416,194 @@ export function ImpactInput({
   return (
     <div className="border-t border-[var(--rule)]">
       {question.lines.map((line) => {
-        const dir = dirs[line.id];
-        const value = mags[line.id];
-        const partCorrect = result?.parts?.[line.id];
         return (
-          <div
+          <WorkbookLine
             key={line.id}
-            className={cx(
-              "flex items-center gap-5 border-b border-[var(--rule)] px-3 py-3.5 transition-colors",
-              submitted && partCorrect && "bg-[var(--accent-soft)]",
-              submitted && partCorrect === false && "bg-[var(--danger-soft)]",
-            )}
-          >
-            <span className="flex-1 text-[14.5px]">{line.label}</span>
-
-            {mode === "value" ? (
-              <input
-                type="number"
-                step="any"
-                disabled={submitted}
-                value={value ?? ""}
-                onChange={(e) =>
-                  setMagnitude(line.id, e.target.value === "" ? null : Number(e.target.value))
-                }
-                placeholder="0"
-                className="mono w-32 rounded-[6px] border border-[var(--rule-strong)] bg-[var(--surface)] px-3 py-2 text-right text-[14.5px] outline-none focus:border-[var(--ink)] disabled:opacity-100"
-              />
-            ) : (
-              <>
-                <div className="flex shrink-0 overflow-hidden rounded-[6px] border border-[var(--rule-strong)] bg-[var(--surface)]">
-                  {([1, 0, -1] as const).map((d, i) => (
-                    <button
-                      key={d}
-                      type="button"
-                      disabled={submitted}
-                      onClick={() => setDirection(line.id, d)}
-                      aria-label={d === 1 ? "Increase" : d === -1 ? "Decrease" : "No change"}
-                      className={cx(
-                        "h-9 w-10 text-[14px] transition-colors",
-                        i > 0 && "border-l border-[var(--rule-strong)]",
-                        dir === d
-                          ? "bg-[var(--ink)] text-white"
-                          : "text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]",
-                      )}
-                    >
-                      {d === 1 ? "↑" : d === -1 ? "↓" : "—"}
-                    </button>
-                  ))}
-                </div>
-
-                {mode === "delta" ? (
-                  <input
-                    type="number"
-                    step="any"
-                    min={0}
-                    disabled={submitted || dir === 0 || dir === null}
-                    value={value === null || value === undefined ? "" : Math.abs(value)}
-                    onChange={(e) =>
-                      setMagnitude(line.id, e.target.value === "" ? null : Number(e.target.value))
-                    }
-                    placeholder="0"
-                    className="mono w-24 rounded-[6px] border border-[var(--rule-strong)] bg-[var(--surface)] px-3 py-2 text-right text-[14.5px] outline-none focus:border-[var(--ink)] disabled:bg-[var(--paper-2)] disabled:text-[var(--ink-4)]"
-                  />
-                ) : null}
-              </>
-            )}
-
-            {submitted ? (
-              <span
-                className={cx(
-                  "mono w-[92px] shrink-0 text-right text-[12px]",
-                  partCorrect ? "text-[var(--accent)]" : "text-[var(--danger)]",
-                )}
-              >
-                {partCorrect ? "correct" : formatSigned(line.answer, mode)}
-              </span>
-            ) : null}
-          </div>
+            line={{ ...line, response: mode }}
+            direction={dirs[line.id]}
+            magnitude={mags[line.id]}
+            submitted={submitted}
+            partCorrect={result?.parts?.[line.id]}
+            onDirection={setDirection}
+            onMagnitude={setMagnitude}
+          />
         );
       })}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------- model */
+
+export function ModelInput({
+  question,
+  onChange,
+  result,
+}: InputProps<ModelQuestion, Extract<AnswerValue, { kind: "model" }>>) {
+  const submitted = Boolean(result);
+  const lines = useMemo(
+    () => question.sections.flatMap((section) => section.lines),
+    [question.sections],
+  );
+  const blankDirs = useMemo(
+    () => Object.fromEntries(lines.map((line) => [line.id, null])) as Record<string, Direction>,
+    [lines],
+  );
+  const blankMags = useMemo(
+    () => Object.fromEntries(lines.map((line) => [line.id, null])) as Record<string, number | null>,
+    [lines],
+  );
+  const [dirs, setDirs] = useState<Record<string, Direction>>(blankDirs);
+  const [mags, setMags] = useState<Record<string, number | null>>(blankMags);
+
+  useEffect(() => {
+    setDirs(blankDirs);
+    setMags(blankMags);
+  }, [question.id, blankDirs, blankMags]);
+
+  const push = (nextDirs: Record<string, Direction>, nextMags: Record<string, number | null>) => {
+    const values: Record<string, number | null> = {};
+    for (const line of lines) {
+      const direction = nextDirs[line.id];
+      const magnitude = nextMags[line.id];
+      if (line.response === "value") values[line.id] = magnitude;
+      else if (line.response === "direction") values[line.id] = direction;
+      else if (direction === null) values[line.id] = null;
+      else if (direction === 0) values[line.id] = 0;
+      else values[line.id] = magnitude === null ? null : direction * Math.abs(magnitude);
+    }
+    onChange({ kind: "model", lines: values });
+  };
+
+  const setDirection = (lineId: string, direction: -1 | 0 | 1) => {
+    const nextDirs = { ...dirs, [lineId]: direction };
+    const nextMags = direction === 0 ? { ...mags, [lineId]: null } : mags;
+    setDirs(nextDirs);
+    setMags(nextMags);
+    push(nextDirs, nextMags);
+  };
+
+  const setMagnitude = (lineId: string, magnitude: number | null) => {
+    const nextMags = { ...mags, [lineId]: magnitude };
+    setMags(nextMags);
+    push(dirs, nextMags);
+  };
+
+  return (
+    <div className={cx("grid gap-4", question.sections.length >= 3 && "xl:grid-cols-3")}>
+      {question.sections.map((section) => (
+        <section
+          key={section.id}
+          className="overflow-hidden rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--sheet)]"
+        >
+          <header className="border-b border-[var(--rule)] bg-[var(--desk)] px-4 py-3">
+            <h3 className="text-[14px] font-semibold">{section.title}</h3>
+            {section.note ? (
+              <p className="mono mt-1 text-[10.5px] text-[var(--ink-3)]">{section.note}</p>
+            ) : null}
+          </header>
+          {section.lines.map((line) => (
+            <WorkbookLine
+              key={line.id}
+              line={{ ...line, unit: line.unit ?? question.unit }}
+              direction={dirs[line.id]}
+              magnitude={mags[line.id]}
+              submitted={submitted}
+              partCorrect={result?.parts?.[line.id]}
+              onDirection={setDirection}
+              onMagnitude={setMagnitude}
+            />
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function WorkbookLine({
+  line,
+  direction,
+  magnitude,
+  submitted,
+  partCorrect,
+  onDirection,
+  onMagnitude,
+}: {
+  line: ModelLine;
+  direction: Direction;
+  magnitude: number | null;
+  submitted: boolean;
+  partCorrect?: boolean;
+  onDirection: (lineId: string, direction: -1 | 0 | 1) => void;
+  onMagnitude: (lineId: string, magnitude: number | null) => void;
+}) {
+  return (
+    <div
+      className={cx(
+        "flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-[var(--rule)] px-3 py-3.5 transition-colors last:border-b-0",
+        submitted && partCorrect && "bg-[var(--linked-soft)]",
+        submitted && partCorrect === false && "bg-[var(--flag-soft)]",
+      )}
+    >
+      <span className="min-w-[120px] flex-1 text-[13.5px]">{line.label}</span>
+      {line.response === "value" ? (
+        <input
+          type="number"
+          step="any"
+          disabled={submitted}
+          value={magnitude ?? ""}
+          onChange={(event) =>
+            onMagnitude(line.id, event.target.value === "" ? null : Number(event.target.value))
+          }
+          placeholder="0"
+          className="mono w-24 rounded-[6px] border border-[var(--rule-2)] bg-[var(--sheet)] px-2.5 py-2 text-right text-[13.5px] text-[var(--input)] outline-none focus:border-[var(--input)] disabled:opacity-100"
+        />
+      ) : (
+        <>
+          <div className="flex shrink-0 overflow-hidden rounded-[6px] border border-[var(--rule-2)] bg-[var(--sheet)]">
+            {([1, 0, -1] as const).map((next, index) => (
+              <button
+                key={next}
+                type="button"
+                disabled={submitted}
+                onClick={() => onDirection(line.id, next)}
+                aria-label={next === 1 ? "Increase" : next === -1 ? "Decrease" : "No change"}
+                className={cx(
+                  "h-9 w-9 text-[14px] transition-colors",
+                  index > 0 && "border-l border-[var(--rule-2)]",
+                  direction === next
+                    ? "bg-[var(--input)] text-white"
+                    : "text-[var(--ink-3)] hover:bg-[var(--desk)] hover:text-[var(--ink)]",
+                )}
+              >
+                {next === 1 ? "↑" : next === -1 ? "↓" : "–"}
+              </button>
+            ))}
+          </div>
+          {line.response === "delta" ? (
+            <input
+              type="number"
+              step="any"
+              min={0}
+              disabled={submitted || direction === 0 || direction === null}
+              value={magnitude ?? ""}
+              onChange={(event) =>
+                onMagnitude(line.id, event.target.value === "" ? null : Number(event.target.value))
+              }
+              placeholder="0"
+              className="mono w-20 rounded-[6px] border border-[var(--rule-2)] bg-[var(--sheet)] px-2.5 py-2 text-right text-[13.5px] text-[var(--input)] outline-none focus:border-[var(--input)] disabled:bg-[var(--desk)] disabled:text-[var(--ink-3)]"
+            />
+          ) : null}
+        </>
+      )}
+      {line.unit && !submitted ? (
+        <span className="mono text-[10.5px] text-[var(--ink-3)]">{line.unit}</span>
+      ) : null}
+      {submitted ? (
+        <span className={cx("mono w-[76px] text-right text-[11px]", partCorrect ? "text-[var(--linked)]" : "text-[var(--flag)]")}>
+          {partCorrect ? "correct" : formatSigned(line.answer, line.response)}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -531,7 +653,7 @@ function Tick({ tone }: { tone: "accent" }) {
     <span
       className={cx(
         "animate-draw mt-[1px] flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full",
-        tone === "accent" && "text-[var(--accent)]",
+        tone === "accent" && "text-[var(--linked)]",
       )}
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
@@ -554,7 +676,7 @@ function formatNumber(n: number): string {
 }
 
 function formatSigned(n: number, mode: "delta" | "direction" | "value"): string {
-  if (mode === "direction") return n > 0 ? "↑" : n < 0 ? "↓" : "—";
+  if (mode === "direction") return n > 0 ? "↑" : n < 0 ? "↓" : "–";
   if (n === 0) return "no change";
   return `${n > 0 ? "+" : "−"}${formatNumber(Math.abs(n))}`;
 }

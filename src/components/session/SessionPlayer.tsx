@@ -172,7 +172,12 @@ export function SessionPlayer({
         />
 
         <div className="min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-[760px]">
+          <div
+            className={cx(
+              "mx-auto w-full",
+              session.question.kind === "model" ? "max-w-[980px]" : "max-w-[760px]",
+            )}
+          >
             {/*
               Keyed on the question itself, not on progress, so that submitting
               an answer reveals correctness in place rather than replaying the

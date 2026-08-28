@@ -214,6 +214,47 @@ function validateQuestion(
       validateText(question.unit, `${path}.unit`, issues, false);
       break;
     }
+    case "model": {
+      if (question.sections.length === 0) {
+        addIssue(issues, "invalid-answer", `${path}.sections`, "Model questions must include sections.");
+      }
+      const seenSectionIds = new Map<string, string>();
+      const seenLineIds = new Map<string, string>();
+      question.sections.forEach((section, sectionIndex) => {
+        const sectionPath = `${path}.sections[${sectionIndex}]`;
+        trackId(seenSectionIds, section.id, `${sectionPath}.id`, issues);
+        validateText(section.title, `${sectionPath}.title`, issues);
+        validateText(section.note, `${sectionPath}.note`, issues, false);
+        if (section.lines.length === 0) {
+          addIssue(issues, "invalid-answer", `${sectionPath}.lines`, "Model sections must include lines.");
+        }
+        section.lines.forEach((line, lineIndex) => {
+          const linePath = `${sectionPath}.lines[${lineIndex}]`;
+          trackId(seenLineIds, line.id, `${linePath}.id`, issues);
+          validateText(line.label, `${linePath}.label`, issues);
+          validateText(line.unit, `${linePath}.unit`, issues, false);
+          const validDirection = line.response !== "direction" || [-1, 0, 1].includes(line.answer);
+          if (!Number.isFinite(line.answer) || !validDirection) {
+            addIssue(
+              issues,
+              "invalid-answer",
+              `${linePath}.answer`,
+              "Model answers must be finite. Direction responses must be negative one, zero, or one.",
+            );
+          }
+          if (line.tolerance !== undefined && (!Number.isFinite(line.tolerance) || line.tolerance < 0)) {
+            addIssue(
+              issues,
+              "invalid-tolerance",
+              `${linePath}.tolerance`,
+              "Model tolerances must be finite and non-negative.",
+            );
+          }
+        });
+      });
+      validateText(question.unit, `${path}.unit`, issues, false);
+      break;
+    }
   }
 }
 
