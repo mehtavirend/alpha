@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import type { Question } from "@/content/types";
+import type { Level, Question } from "@/content/types";
+import type { LevelLesson } from "@/content/lessons";
 import { rebuttalFor } from "@/lib/grade";
 import { useSession } from "@/lib/useSession";
-import { useProgress, starsFor, BONUS_PER_XP } from "@/store/progress";
-import type { ConceptMastery } from "@/lib/mastery";
+import { useProgress, BONUS_PER_XP } from "@/store/progress";
 import {
   ArrowRight,
   Button,
@@ -22,10 +21,14 @@ import {
   useHydrated,
 } from "@/components/ui/primitives";
 import { QuestionCard, KIND_LABEL } from "./QuestionCard";
-import { getConcept, getLevel } from "@/content";
+import { getConcept } from "@/content";
+import { hintFor } from "@/content/hints";
 import { SessionResults } from "./SessionResults";
 import { usePlan } from "@/components/auth/Providers";
-import { isModuleUnlocked, type Plan } from "@/lib/plan";
+import { type Plan } from "@/lib/plan";
+import { LessonArticle } from "./LessonReader";
+import { LevelShell, type LevelQuestionState, type LevelStage } from "./LevelShell";
+import { draftKey, isResumableDraft } from "@/lib/sessionDraft";
 
 export function SessionPlayer({
   questions,
@@ -34,6 +37,10 @@ export function SessionPlayer({
   crumbs,
   mode,
   sourceQuestionIds = {},
+  lesson,
+  level,
+  moduleName,
+  beginWithQuestions = false,
 }: {
   questions: Question[];
   /** Used to tag the answer log and review items. */
@@ -43,46 +50,57 @@ export function SessionPlayer({
   crumbs: string[];
   mode: "level" | "review";
   sourceQuestionIds?: Record<string, string>;
+  lesson?: LevelLesson;
+  level?: Level;
+  moduleName?: string;
+  beginWithQuestions?: boolean;
 }) {
-  const router = useRouter();
   const plan = usePlan();
-  const session = useSession(questions, levelId, mode, sourceQuestionIds);
-  const completeLevel = useProgress((s) => s.completeLevel);
   const hydrated = useHydrated();
-  const priorCompletion = useProgress((s) => s.levels[levelId]?.completions ?? 0);
-  const reviewQueue = useProgress((s) => s.reviewQueue);
+  const sessionKey = draftKey(levelId);
+  const persistedDraft = useProgress((s) => s.sessionDrafts[sessionKey]);
+  const resumableDraft =
+    mode === "level" &&
+    hydrated &&
+    isResumableDraft(persistedDraft, questions.map((question) => question.id));
+  const completeLevel = useProgress((s) => s.completeLevel);
 
-  // Snapshot mastery at session start so the results screen can show movement.
-  const beforeRef = useRef<Record<string, ConceptMastery>>(useProgress.getState().mastery);
   const committed = useRef(false);
-  const [stars, setStars] = useState(0);
-  const elapsed = useElapsed(session.phase !== "done");
+  const [activeStage, setActiveStage] = useState<LevelStage>(
+    mode === "level" && !beginWithQuestions ? "fundamentals" : "quiz",
+  );
+  // The furthest point the student has actually reached. Stages beyond it are
+  // locked, so the outline reads as a sequence rather than a menu.
+  const [reachedStage, setReachedStage] = useState<LevelStage>(
+    mode === "level" && !beginWithQuestions ? "fundamentals" : "quiz",
+  );
+  const quizActive = mode === "review" || activeStage === "quiz";
+  const session = useSession(questions, levelId, mode, sourceQuestionIds, mode === "level" ? {
+    key: sessionKey,
+    draft: resumableDraft ? persistedDraft : undefined,
+    ready: hydrated && quizActive,
+  } : undefined);
+  const elapsed = useElapsed(quizActive && session.phase !== "done");
 
   useEffect(() => {
-    if (
-      mode === "level" &&
-      hydrated &&
-      priorCompletion > 0 &&
-      !committed.current
-    ) {
-      router.replace("/learn");
-    }
-  }, [hydrated, mode, priorCompletion, router]);
+    if (!resumableDraft || activeStage === "quiz") return;
+    setActiveStage("quiz");
+    setReachedStage("quiz");
+    const url = new URL(window.location.href);
+    url.searchParams.set("phase", "questions");
+    window.history.replaceState(window.history.state, "", url);
+  }, [activeStage, resumableDraft]);
 
   useEffect(() => {
     if (session.phase !== "done" || committed.current) return;
     committed.current = true;
-    if (mode === "level") {
-      setStars(completeLevel(levelId, session.accuracy).stars);
-    } else {
-      setStars(starsFor(session.accuracy));
-    }
+    if (mode === "level") completeLevel(levelId, session.accuracy);
   }, [session.phase, session.accuracy, mode, levelId, completeLevel]);
 
   // Desktop keyboard flow: letter or digit picks an option, Enter checks and continues.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (session.phase === "done") return;
+      if (!quizActive || session.phase === "done") return;
       const target = e.target as HTMLElement | null;
       const typing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
 
@@ -116,7 +134,7 @@ export function SessionPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [session]);
+  }, [quizActive, session]);
 
   if (session.phase === "done") {
     return (
@@ -126,20 +144,158 @@ export function SessionPlayer({
         questions={questions}
         accuracy={session.accuracy}
         xpEarned={session.xpEarned}
-        stars={stars}
         elapsed={elapsed}
         outcomes={session.outcomes}
-        unresolvedReviewCount={Object.values(reviewQueue).filter((item) => {
-          const level = getLevel(item.levelId);
-          return !!level && isModuleUnlocked(plan, level.moduleId);
-        }).length}
-        mode={{ kind: mode, before: beforeRef.current }}
       />
     );
   }
 
   const correct = session.result?.correct;
   const rebuttal = session.result ? rebuttalFor(session.question, session.answer) : undefined;
+
+  if (mode === "level" && lesson && level && moduleName) {
+    // The stage order is read from the lesson so the rail and footer stay in sync.
+    const lessonStages = lesson.pages.map(
+      (page) => [page.id as LevelStage, page.label] as [LevelStage, string],
+    );
+    const stageOrder = lessonStages.map(([stage]) => stage);
+    const stageIndex = stageOrder.indexOf(activeStage);
+    const pageIndex = stageIndex === -1 ? 0 : stageIndex;
+    const onLastLessonPage = stageIndex === stageOrder.length - 1;
+    const completedStages = new Set<LevelStage>(
+      activeStage === "quiz" ? stageOrder : stageOrder.slice(0, Math.max(stageIndex, 0)),
+    );
+    const questionStates = Object.fromEntries(
+      questions.map((question) => {
+        let state: LevelQuestionState = activeStage === "quiz" ? "unanswered" : "locked";
+        if (question.id in session.outcomes) state = session.outcomes[question.id] ? "correct" : "incorrect";
+        else if (activeStage === "quiz" && question.id === session.question.id) state = "current";
+        return [question.id, state];
+      }),
+    );
+    const canNavigateLessons = session.answeredCount === 0 && session.phase === "answering";
+    const allStages: LevelStage[] = [...stageOrder, "quiz"];
+    const reachedIndex = allStages.indexOf(reachedStage);
+    const lockedStages = new Set<LevelStage>(
+      allStages.filter((stage, index) => index > reachedIndex),
+    );
+
+    const openLessonStage = (stage: LevelStage) => {
+      setActiveStage(stage);
+      setReachedStage((current) =>
+        allStages.indexOf(stage) > allStages.indexOf(current) ? stage : current,
+      );
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const heading = document.querySelector<HTMLElement>("[data-lesson-heading]");
+        heading?.scrollIntoView({ block: "start" });
+        heading?.focus({ preventScroll: true });
+      }));
+    };
+
+    const enterQuiz = () => {
+      setActiveStage("quiz");
+      setReachedStage("quiz");
+      const url = new URL(window.location.href);
+      url.searchParams.set("phase", "questions");
+      window.history.replaceState(window.history.state, "", url);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const lessonFooter = (
+      <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--rule)] bg-[var(--desk)]/95 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-[1240px] items-center gap-5 px-5 py-3.5 md:px-10">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <div className="h-[6px] min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--rule)]">
+              <div
+                className="h-full rounded-full bg-[var(--navy)] transition-[width] duration-300"
+                style={{ width: `${((pageIndex + 1) / (stageOrder.length + 1)) * 100}%` }}
+              />
+            </div>
+          </div>
+          {stageIndex > 0 ? (
+            <Button variant="quiet" onClick={() => openLessonStage(stageOrder[stageIndex - 1])}>Back</Button>
+          ) : null}
+          <Button
+            className="w-[156px]"
+            onClick={() => (onLastLessonPage ? enterQuiz() : openLessonStage(stageOrder[stageIndex + 1]))}
+          >
+            {onLastLessonPage ? "Start quiz" : "Next page"}
+            <ArrowRight />
+          </Button>
+        </div>
+      </footer>
+    );
+
+    const quizFooter = (
+      <footer className="fixed inset-x-0 bottom-0 z-30">
+        {session.phase === "feedback" ? (
+          <FeedbackSheet
+            correct={!!correct}
+            explanation={session.question.explanation}
+            rebuttal={rebuttal}
+            hint={hintFor(session.question)}
+            earned={session.xpEarned}
+            plan={plan}
+          />
+        ) : null}
+        <div className="border-t border-[var(--rule)] bg-[var(--desk)]/95 backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-[1240px] items-center gap-4 px-5 py-3.5 md:gap-8 md:px-10">
+            <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-5">
+              <div className="h-[6px] min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--rule)]">
+                <div className="h-full rounded-full bg-[var(--navy)] transition-[width] duration-500 ease-out" style={{ width: `${(session.answeredCount / Math.max(1, questions.length)) * 100}%` }} />
+              </div>
+              <span className="mono shrink-0 text-[12px] text-[var(--ink-3)]">
+                <span className="text-[var(--ink)]">{String(Math.min(session.answeredCount + 1, questions.length)).padStart(2, "0")}</span>
+                {" / "}{String(questions.length).padStart(2, "0")}
+              </span>
+            </div>
+            <span className="mono hidden shrink-0 text-[11px] text-[var(--ink-3)] lg:block">enter to {session.phase === "feedback" ? "continue" : "check"}</span>
+            {session.phase === "feedback" ? (
+              <Button className="w-[132px] shrink-0 md:w-[176px]" onClick={session.advance} autoFocus>
+                Continue<ArrowRight />
+              </Button>
+            ) : (
+              <Button className="w-[132px] shrink-0 md:w-[176px]" disabled={!session.canSubmit} onClick={session.submit}>Check</Button>
+            )}
+          </div>
+        </div>
+      </footer>
+    );
+
+    return (
+      <LevelShell
+        crumbs={crumbs}
+        moduleName={moduleName}
+        level={level}
+        activeStage={activeStage}
+        lessonStages={lessonStages}
+        completedStages={completedStages}
+        lockedStages={lockedStages}
+        questionStates={questionStates}
+        canNavigateLessons={canNavigateLessons}
+        onSelectStage={(stage) => {
+          if (stage !== "quiz" && canNavigateLessons) {
+            openLessonStage(stage);
+          }
+        }}
+        feedbackOpen={activeStage === "quiz" && session.phase === "feedback"}
+        footer={activeStage === "quiz" ? quizFooter : lessonFooter}
+      >
+        {activeStage === "quiz" ? (
+          <div className={cx("mx-auto w-full", session.question.kind === "model" ? "max-w-[980px]" : "max-w-[760px]") }>
+            <motion.div key={session.question.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
+              <QuestionCard question={session.question} answer={session.answer} onChange={session.setAnswer} result={session.result} />
+              {session.phase === "answering" ? (
+                <HintAction key={session.question.id} hint={hintFor(session.question)} plan={plan} />
+              ) : null}
+            </motion.div>
+          </div>
+        ) : (
+          <LessonArticle lesson={lesson} pageIndex={pageIndex} />
+        )}
+      </LevelShell>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -200,6 +356,9 @@ export function SessionPlayer({
                 onChange={session.setAnswer}
                 result={session.result}
               />
+              {session.phase === "answering" ? (
+                <HintAction key={session.question.id} hint={hintFor(session.question)} plan={plan} />
+              ) : null}
             </motion.div>
           </div>
         </div>
@@ -211,7 +370,7 @@ export function SessionPlayer({
             correct={!!correct}
             explanation={session.question.explanation}
             rebuttal={rebuttal}
-            hint={session.question.hint}
+            hint={hintFor(session.question)}
             earned={session.xpEarned}
             plan={plan}
           />
@@ -382,12 +541,16 @@ function FeedbackSheet({
 }) {
   return (
     <div className="animate-sheet-up mx-auto w-full max-w-[1180px] px-5 pb-3 md:px-10">
-      <div
+      <motion.div
+        initial={correct ? { opacity: 0, y: 12, scale: 0.992 } : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: correct ? 0.34 : 0.22, ease: [0.22, 1, 0.36, 1] }}
         className={cx(
-          "sheet overflow-hidden border-l-[3px] px-5 py-4 md:px-7 md:py-5",
+          "sheet relative overflow-hidden border-l-[3px] px-5 py-4 md:px-7 md:py-5",
           correct ? "border-l-[var(--linked)]" : "border-l-[var(--flag)]",
         )}
       >
+        {correct ? <span aria-hidden className="animate-correct-sweep absolute inset-x-0 top-0 h-[3px] origin-left bg-[var(--linked)]" /> : null}
         <div className="flex items-center gap-2.5">
           <span
             className={cx(
@@ -412,21 +575,14 @@ function FeedbackSheet({
         </div>
 
         {plan === "pro" ? (
-          <>
-            {!correct && rebuttal ? (
-              <p className="mt-3 max-w-[820px] text-[14px] leading-[1.6] text-[var(--flag)]">
-                {rebuttal}
-              </p>
-            ) : null}
-
-            <p className="mt-2.5 max-h-[168px] max-w-[820px] overflow-y-auto pr-2 text-[14.5px] leading-[1.65] text-[var(--ink-2)]">
-              {explanation}
-            </p>
-
-            {!correct && hint ? (
-              <p className="mono mt-2.5 text-[11.5px] text-[var(--ink-3)]">{hint}</p>
-            ) : null}
-          </>
+          <p
+            className={cx(
+              "mt-3 max-h-[184px] max-w-[820px] overflow-y-auto pr-2 text-[14.5px] leading-[1.65]",
+              correct ? "text-[var(--ink-2)]" : "text-[var(--flag)]",
+            )}
+          >
+            {feedbackProse({ correct, explanation, rebuttal, hint })}
+          </p>
         ) : (
           <div className="mt-3 flex flex-col gap-3 rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--sheet-2)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -452,7 +608,7 @@ function FeedbackSheet({
             </Link>
           </div>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -470,4 +626,90 @@ function useElapsed(running: boolean): number {
     return () => clearInterval(id);
   }, [running]);
   return seconds;
+}
+
+/**
+ * A hint the student can ask for before answering.
+ *
+ * It is deliberately opt-in: a hint shown unprompted turns every question into
+ * a guided one. Free accounts see that the hint exists and what it would do,
+ * which is the honest version of a paywall, rather than a control that looks
+ * broken.
+ */
+function HintAction({ hint, plan }: { hint?: string; plan: Plan }) {
+  const [open, setOpen] = useState(false);
+  if (!hint) return null;
+
+  if (plan !== "pro") {
+    return (
+      <Link
+        href="/pricing"
+        className="mt-5 flex items-center gap-2.5 text-[13px] text-[var(--ink-3)] transition-colors hover:text-[var(--ink)]"
+      >
+        <Lock />
+        Hints are available on Pro
+      </Link>
+    );
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-5 cursor-pointer text-[13px] text-[var(--ink-3)] underline decoration-[var(--rule-2)] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:decoration-[var(--ink)]"
+      >
+        Show a hint
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-5 rounded-[var(--radius-sm)] border border-[color-mix(in_srgb,var(--brass)_28%,var(--rule))] bg-[color-mix(in_srgb,var(--brass)_5%,white)] px-4 py-3.5 md:px-5">
+      <p className="label text-[var(--brass)]">Hint</p>
+      <p className="mt-1.5 max-w-[620px] text-[14px] leading-[1.65] text-[var(--ink-2)]">{hint}</p>
+    </div>
+  );
+}
+
+/**
+ * One block of feedback, not three.
+ *
+ * A rebuttal, an explanation and a hint stacked in three type treatments read
+ * as three unrelated notes. They are one answer to one question, so they are
+ * one paragraph. Authored rebuttals often restate the explanation in full, so a
+ * part already contained in what came before is dropped rather than repeated.
+ */
+function feedbackProse({
+  correct,
+  explanation,
+  rebuttal,
+  hint,
+}: {
+  correct: boolean;
+  explanation: string;
+  rebuttal?: string;
+  hint?: string;
+}): string {
+  const candidates = [
+    !correct ? rebuttal : undefined,
+    explanation,
+    !correct ? hint : undefined,
+  ].filter((part): part is string => !!part && part.trim().length > 0);
+
+  const kept: string[] = [];
+  for (const part of candidates) {
+    const normalized = normalizeProse(part);
+    const covered = kept.some((existing) => normalizeProse(existing).includes(normalized));
+    if (!covered) kept.push(part.trim());
+  }
+  return kept.join(" ");
+}
+
+function normalizeProse(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201c\u201d]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
 }

@@ -132,7 +132,9 @@ export function Button({
 }) {
   const variants: Record<string, string> = {
     primary:
-      "bg-[var(--navy)] text-white hover:bg-[#1c4079] disabled:bg-[var(--rule-2)] disabled:text-white",
+      // A disabled primary reads as unavailable, not as a filled button whose
+      // label happens to be hard to read. White on --rule-2 looked like a bug.
+      "bg-[var(--navy)] text-white hover:bg-[#1c4079] disabled:border disabled:border-[var(--rule-2)] disabled:bg-transparent disabled:text-[var(--ink-3)]",
     outline:
       "border border-[var(--rule-2)] bg-[var(--sheet)] text-[var(--ink)] hover:border-[var(--ink)]",
     ghost: "text-[var(--ink-2)] hover:bg-[var(--desk-2)] hover:text-[var(--ink)]",
@@ -168,9 +170,15 @@ export function Button({
 export function Tag({
   children,
   tone = "neutral",
+  font = "mono",
   className,
+  style,
 }: {
   children: React.ReactNode;
+  /** Escape hatch for a module accent, which is data rather than a token. */
+  style?: React.CSSProperties;
+  /** Mono for figures and codes, sans for label text that reads as language. */
+  font?: "mono" | "sans";
   tone?:
     | "neutral"
     | "quiet"
@@ -195,8 +203,10 @@ export function Tag({
   };
   return (
     <span
+      style={style}
       className={cx(
-        "mono inline-flex items-center rounded-[4px] border px-2 py-[3px] text-[11.5px] tracking-[0.01em]",
+        "inline-flex items-center rounded-[4px] border px-2 py-[3px] text-[11.5px] tracking-[0.01em]",
+        font === "mono" ? "mono" : "font-medium",
         tones[tone],
         className,
       )}

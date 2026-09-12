@@ -2,20 +2,32 @@ import Link from "next/link";
 import { auth } from "@/auth";
 import { MODULES } from "@/content";
 import { PRICING } from "@/lib/plan";
-import { ArrowRight, Button, Check, ProMark } from "@/components/ui/primitives";
+import { ArrowRight, Button, Check } from "@/components/ui/primitives";
 import { cx } from "@/lib/cx";
 import { PricingNav } from "@/components/pricing/PricingNav";
 import { AppShell, Container } from "@/components/shell/AppShell";
+import { ReviewPlanAction } from "@/components/pricing/ReviewPlanAction";
+import { cookies } from "next/headers";
+import {
+  REVIEW_ACCESS_COOKIE,
+  resolveEffectivePlan,
+  reviewAccessEnabled,
+} from "@/lib/review-access";
 
 export const metadata = {
   title: "Pricing · Alpha",
   description:
-    "Accounting is free on every account. Pro unlocks valuation, DCF, M&A and LBO at $20 a month billed annually, or $35 a month.",
+    "Accounting is free on every account. Pro unlocks valuation, DCF, M&A, LBO and restructuring at $20 a month billed annually, or $35 a month.",
 };
 
 export default async function PricingPage() {
   const session = await auth();
-  const plan = session?.user?.plan ?? "free";
+  const cookieStore = await cookies();
+  const plan = resolveEffectivePlan(
+    session?.user?.plan ?? "free",
+    cookieStore.get(REVIEW_ACCESS_COOKIE)?.value === "1",
+    reviewAccessEnabled(process.env.NODE_ENV, process.env.ENABLE_REVIEW_ACCESS),
+  );
   const signedIn = Boolean(session?.user);
   const paidModules = MODULES.filter((m) => m.id !== "accounting");
 
@@ -113,17 +125,18 @@ export default async function PricingPage() {
                 </p>
 
                 <div className="mt-6">
-                  {tier.id === "free" ? (
+                  {signedIn ? (
+                    <ReviewPlanAction
+                      label={tier.id === "free" ? "Continue with this plan" : tier.cta}
+                      featured={featured}
+                    />
+                  ) : tier.id === "free" ? (
                     <Link href={signedIn ? "/learn" : "/signin"}>
                       <Button variant="outline" className="w-full">
                         {signedIn ? "You are on Free" : tier.cta}
                       </Button>
                     </Link>
                   ) : (
-                    /*
-                     * Card payments are not connected yet, so the action opens a
-                     * request rather than a checkout that would quietly do nothing.
-                     */
                     <a href={`mailto:hello@alpha.app?subject=${encodeURIComponent(`Pro access, ${tier.name.toLowerCase()} plan`)}`}>
                       <Button
                         variant={featured ? "inverse" : "outline"}
@@ -169,15 +182,15 @@ export default async function PricingPage() {
         <section className="mt-20">
           <div className="text-center">
             <h2 className="serif text-[28px] leading-[1.2] md:text-[34px]">
-              What <ProMark tone="navy" className="serif" /> unlocks
+              What Pro unlocks
             </h2>
             <p className="mx-auto mt-3 max-w-[620px] text-[15px] leading-[1.65] text-[var(--ink-2)]">
-              Four further modules covering the rest of the technical syllabus, each one
-              scored and drilled the same way accounting already is.
+              Five modules covering the rest of the technical syllabus, each one scored
+              and drilled the same way accounting already is.
             </p>
           </div>
 
-          <ul className="mt-9 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-9 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {paidModules.map((mod) => (
               <li
                 key={mod.id}

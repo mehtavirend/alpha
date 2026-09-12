@@ -26,7 +26,15 @@ export interface CompletionTransition extends CompletionState {
   result: { xpEarned: number; stars: number };
 }
 
-/** Write the permanent first result for a level, or leave an existing result untouched. */
+/**
+ * Record a level run.
+ *
+ * A level can be retaken as often as the student wants, because practice that
+ * can only happen once is not practice. The record keeps the best accuracy and
+ * the best star rating, so a worse retake never erases a good result. The
+ * completion bonus is paid only on the first clear: replaying a level should
+ * improve the mastery estimate, not farm the bonus.
+ */
 export function completeLevelTransition(
   state: CompletionState,
   levelId: string,
@@ -34,23 +42,20 @@ export function completeLevelTransition(
   now: number,
 ): CompletionTransition {
   const prior = state.levels[levelId];
-  if (prior?.completions > 0) {
-    return {
-      ...state,
-      result: { xpEarned: 0, stars: prior.stars },
-    };
-  }
+  const stars = Math.max(starsFor(accuracy), prior?.stars ?? 0);
+  const first = !prior || prior.completions === 0;
+  const xpEarned = first
+    ? XP_LEVEL_BONUS + (accuracy >= 0.999 ? XP_PERFECT_BONUS : 0)
+    : 0;
 
-  const stars = starsFor(accuracy);
-  const xpEarned = XP_LEVEL_BONUS + (accuracy >= 0.999 ? XP_PERFECT_BONUS : 0);
   return {
     xp: state.xp + xpEarned,
     levels: {
       ...state.levels,
       [levelId]: {
         levelId,
-        completions: 1,
-        bestAccuracy: accuracy,
+        completions: (prior?.completions ?? 0) + 1,
+        bestAccuracy: Math.max(accuracy, prior?.bestAccuracy ?? 0),
         lastAccuracy: accuracy,
         stars,
         lastPlayed: now,
@@ -60,15 +65,9 @@ export function completeLevelTransition(
   };
 }
 
-/** Normalize old replay counts while preserving the historical record itself. */
+/** Carry historical level records forward unchanged. */
 export function normalizeLevelProgress(
   levels: Record<string, LevelProgress> | undefined,
 ): Record<string, LevelProgress> {
-  if (!levels) return {};
-  return Object.fromEntries(
-    Object.entries(levels).map(([id, progress]) => [
-      id,
-      progress.completions > 0 ? { ...progress, completions: 1 } : progress,
-    ]),
-  );
+  return levels ?? {};
 }

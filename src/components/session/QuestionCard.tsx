@@ -57,16 +57,9 @@ export function QuestionCard({
         </Tag>
       </div>
 
-      {/* The serif asks the question; every control below answers in the sans. */}
-      <h1 className="serif mt-5 text-[24px] leading-[1.3] md:text-[29px] md:leading-[1.28]">
-        {question.prompt}
+      <h1 className="serif mt-5 text-[24px] leading-[1.3] text-[var(--ink)] md:text-[29px] md:leading-[1.28]">
+        {question.context ? `${question.context} ${question.prompt}` : question.prompt}
       </h1>
-
-      {question.context ? (
-        <div className="mt-5 rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--sheet-2)] px-4 py-3.5">
-          <p className="text-[14px] leading-[1.65] text-[var(--ink-2)]">{question.context}</p>
-        </div>
-      ) : null}
 
       <div className="mt-7">
         <QuestionInput

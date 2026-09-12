@@ -210,8 +210,10 @@ export function NumericInput({
           <span className="mono shrink-0 text-[15px] text-[var(--ink-3)]">{question.unit}</span>
         ) : null}
       </div>
-      <div className="mono mt-3 flex items-baseline justify-between text-[11.5px] text-[var(--ink-3)]">
-        <span>{question.format ?? "Enter a number"}</span>
+      <div className="mono mt-3 flex items-baseline justify-between gap-4 text-[11.5px] text-[var(--ink-3)]">
+        {/* Only an authored format note earns a line here. "Enter a number"
+            describes the input the student is already looking at. */}
+        <span>{question.format ?? ""}</span>
         {submitted && !correct ? (
           <span className="text-[var(--linked)]">
             Answer {formatNumber(question.answer)}
@@ -537,6 +539,11 @@ function WorkbookLine({
   onDirection: (lineId: string, direction: -1 | 0 | 1) => void;
   onMagnitude: (lineId: string, magnitude: number | null) => void;
 }) {
+  const normalizedUnit = line.unit?.trim();
+  const currency = normalizedUnit?.startsWith("$") ?? false;
+  const currencyPrefix = currency ? normalizedUnit?.split(/\s+/)[0] : undefined;
+  const suffix = currency ? undefined : normalizedUnit;
+  const inputShell = "mono flex h-9 items-center rounded-[6px] border border-[var(--rule-2)] bg-[var(--sheet)] text-[13.5px] text-[var(--input)] outline-none focus-within:border-[var(--input)]";
   return (
     <div
       className={cx(
@@ -547,17 +554,11 @@ function WorkbookLine({
     >
       <span className="min-w-[120px] flex-1 text-[13.5px]">{line.label}</span>
       {line.response === "value" ? (
-        <input
-          type="number"
-          step="any"
-          disabled={submitted}
-          value={magnitude ?? ""}
-          onChange={(event) =>
-            onMagnitude(line.id, event.target.value === "" ? null : Number(event.target.value))
-          }
-          placeholder="0"
-          className="mono w-24 rounded-[6px] border border-[var(--rule-2)] bg-[var(--sheet)] px-2.5 py-2 text-right text-[13.5px] text-[var(--input)] outline-none focus:border-[var(--input)] disabled:opacity-100"
-        />
+        <label className={cx(inputShell, "w-28 px-2.5")}>
+          {currencyPrefix ? <span className="text-[10px] text-[var(--ink-3)]">{currencyPrefix}</span> : null}
+          <input type="number" step="any" disabled={submitted} value={magnitude ?? ""} onChange={(event) => onMagnitude(line.id, event.target.value === "" ? null : Number(event.target.value))} placeholder="0" className="min-w-0 flex-1 bg-transparent text-right outline-none disabled:opacity-100" />
+          {suffix ? <span className="ml-1 text-[10px] text-[var(--ink-3)]">{suffix}</span> : null}
+        </label>
       ) : (
         <>
           <div className="flex shrink-0 overflow-hidden rounded-[6px] border border-[var(--rule-2)] bg-[var(--sheet)]">
@@ -581,24 +582,14 @@ function WorkbookLine({
             ))}
           </div>
           {line.response === "delta" ? (
-            <input
-              type="number"
-              step="any"
-              min={0}
-              disabled={submitted || direction === 0 || direction === null}
-              value={magnitude ?? ""}
-              onChange={(event) =>
-                onMagnitude(line.id, event.target.value === "" ? null : Number(event.target.value))
-              }
-              placeholder="0"
-              className="mono w-20 rounded-[6px] border border-[var(--rule-2)] bg-[var(--sheet)] px-2.5 py-2 text-right text-[13.5px] text-[var(--input)] outline-none focus:border-[var(--input)] disabled:bg-[var(--desk)] disabled:text-[var(--ink-3)]"
-            />
+            <label className={cx(inputShell, "w-24 px-2", (direction === 0 || direction === null) && "bg-[var(--desk)] text-[var(--ink-3)]")}>
+              {currencyPrefix ? <span className="text-[10px] text-[var(--ink-3)]">{currencyPrefix}</span> : null}
+              <input type="number" step="any" min={0} disabled={submitted || direction === 0 || direction === null} value={magnitude ?? ""} onChange={(event) => onMagnitude(line.id, event.target.value === "" ? null : Number(event.target.value))} placeholder="0" className="min-w-0 flex-1 bg-transparent text-right outline-none" />
+              {suffix ? <span className="ml-1 text-[10px] text-[var(--ink-3)]">{suffix}</span> : null}
+            </label>
           ) : null}
         </>
       )}
-      {line.unit && !submitted ? (
-        <span className="mono text-[10.5px] text-[var(--ink-3)]">{line.unit}</span>
-      ) : null}
       {submitted ? (
         <span className={cx("mono w-[76px] text-right text-[11px]", partCorrect ? "text-[var(--linked)]" : "text-[var(--flag)]")}>
           {partCorrect ? "correct" : formatSigned(line.answer, line.response)}

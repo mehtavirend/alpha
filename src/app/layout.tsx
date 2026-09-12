@@ -2,6 +2,12 @@ import type { Metadata } from "next";
 import { Newsreader, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/auth/Providers";
+import { cookies } from "next/headers";
+import {
+  REVIEW_ACCESS_COOKIE,
+  resolveEffectivePlan,
+  reviewAccessEnabled,
+} from "@/lib/review-access";
 
 /**
  * Three type roles, and a rule that governs them: the serif asks, the sans
@@ -36,17 +42,32 @@ export const metadata: Metadata = {
     "Structured practice for investment banking technicals. Accounting, Valuation, DCF, M&A and LBO, levels, questions, and a model that keeps score of what you actually know.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const hasReviewAccess =
+    cookieStore.get(REVIEW_ACCESS_COOKIE)?.value === "1" &&
+    reviewAccessEnabled(process.env.NODE_ENV, process.env.ENABLE_REVIEW_ACCESS);
+  const reviewPlan = resolveEffectivePlan(
+    "free",
+    hasReviewAccess,
+    true,
+  );
+
   return (
     <html lang="en">
       <body
         className={`${display.variable} ${sans.variable} ${mono.variable} antialiased`}
       >
-        <Providers>{children}</Providers>
+        <Providers
+          reviewPlan={reviewPlan === "pro" ? "pro" : null}
+          reviewAccess={hasReviewAccess}
+        >
+          {children}
+        </Providers>
       </body>
     </html>
   );

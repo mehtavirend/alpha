@@ -5,7 +5,7 @@ import {
   normalizeLevelProgress,
 } from "./progressState";
 
-test("repeated level completion preserves the original result and awards no XP", () => {
+test("a retake keeps the best result and pays the completion bonus once", () => {
   const first = completeLevelTransition(
     { xp: 100, levels: {} },
     "accounting-01",
@@ -20,13 +20,34 @@ test("repeated level completion preserves the original result and awards no XP",
   );
 
   assert.equal(first.levels["accounting-01"].completions, 1);
-  assert.equal(second.xp, first.xp);
+  assert.equal(second.levels["accounting-01"].completions, 2);
+  assert.equal(second.xp, first.xp, "the bonus is paid on the first clear only");
   assert.equal(second.result.xpEarned, 0);
-  assert.equal(second.result.stars, 1);
-  assert.deepEqual(second.levels["accounting-01"], first.levels["accounting-01"]);
+  assert.equal(second.result.stars, 3);
+  assert.equal(second.levels["accounting-01"].bestAccuracy, 1);
+  assert.equal(second.levels["accounting-01"].lastAccuracy, 1);
 });
 
-test("historical completion counts normalize to one without changing the record", () => {
+test("a worse retake never erases the recorded best", () => {
+  const strong = completeLevelTransition(
+    { xp: 0, levels: {} },
+    "accounting-01",
+    1,
+    1_000,
+  );
+  const weak = completeLevelTransition(
+    { xp: strong.xp, levels: strong.levels },
+    "accounting-01",
+    0.2,
+    2_000,
+  );
+
+  assert.equal(weak.levels["accounting-01"].bestAccuracy, 1);
+  assert.equal(weak.levels["accounting-01"].lastAccuracy, 0.2);
+  assert.equal(weak.levels["accounting-01"].stars, 3);
+});
+
+test("historical level records carry forward unchanged", () => {
   const levels = normalizeLevelProgress({
     "accounting-01": {
       levelId: "accounting-01",
@@ -40,7 +61,7 @@ test("historical completion counts normalize to one without changing the record"
 
   assert.deepEqual(levels["accounting-01"], {
     levelId: "accounting-01",
-    completions: 1,
+    completions: 4,
     bestAccuracy: 0.9,
     lastAccuracy: 0.7,
     stars: 2,

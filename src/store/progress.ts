@@ -17,6 +17,7 @@ import {
   type AnswerSource,
   type ReviewQueue,
 } from "@/lib/reviewQueue";
+import type { SessionDraft } from "@/lib/sessionDraft";
 
 export type { LevelProgress } from "@/lib/progressState";
 export { starsFor, XP_LEVEL_BONUS, XP_PERFECT_BONUS } from "@/lib/progressState";
@@ -68,6 +69,7 @@ interface ProgressState {
   mastery: Record<string, ConceptMastery>;
   answerLog: AnswerRecord[];
   reviewQueue: ReviewQueue;
+  sessionDrafts: Record<string, SessionDraft>;
   hydrated: boolean;
 
   recordAnswer: (
@@ -78,6 +80,8 @@ interface ProgressState {
     sourceQuestionId?: string,
   ) => void;
   completeLevel: (levelId: string, accuracy: number) => { xpEarned: number; stars: number };
+  saveSessionDraft: (key: string, draft: SessionDraft) => void;
+  clearSessionDraft: (key: string) => void;
   setDailyGoal: (goal: number) => void;
   resetProgress: () => void;
 }
@@ -95,6 +99,7 @@ const initialState = {
   mastery: initialMastery(),
   answerLog: [] as AnswerRecord[],
   reviewQueue: {} as ReviewQueue,
+  sessionDrafts: {} as Record<string, SessionDraft>,
 };
 
 /** Advance the streak for activity at `now`, returning the streak fields. */
@@ -163,6 +168,17 @@ export const useProgress = create<ProgressState>()(
         return transition.result;
       },
 
+      saveSessionDraft: (key, draft) =>
+        set((state) => ({ sessionDrafts: { ...state.sessionDrafts, [key]: draft } })),
+
+      clearSessionDraft: (key) =>
+        set((state) => {
+          if (!state.sessionDrafts[key]) return state;
+          const sessionDrafts = { ...state.sessionDrafts };
+          delete sessionDrafts[key];
+          return { sessionDrafts };
+        }),
+
       setDailyGoal: (dailyGoal) => set({ dailyGoal }),
 
       resetProgress: () => set({ ...initialState, mastery: initialMastery() }),
@@ -177,6 +193,7 @@ export const useProgress = create<ProgressState>()(
           return {
             ...saved,
             reviewQueue: migrateReviewQueue(undefined, saved.answerLog ?? []),
+            sessionDrafts: saved.sessionDrafts ?? {},
             levels: normalizeLevelProgress(saved.levels),
           } as ProgressState;
         }
@@ -198,6 +215,7 @@ export const useProgress = create<ProgressState>()(
         }
         state.mastery = mastery;
         state.reviewQueue = migrateReviewQueue(state.reviewQueue, state.answerLog ?? []);
+        state.sessionDrafts = state.sessionDrafts ?? {};
         state.levels = normalizeLevelProgress(state.levels);
         state.hydrated = true;
       },

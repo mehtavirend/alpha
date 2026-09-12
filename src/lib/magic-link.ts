@@ -53,14 +53,43 @@ export async function readMagicToken(token: string): Promise<string | null> {
   }
 }
 
-export interface DeliveryResult {
-  /** True when the message actually went out over the wire. */
-  sent: boolean;
-  /**
-   * Present only when email is not configured, so a developer can still
-   * complete the flow locally. Never returned once RESEND_API_KEY is set.
-   */
-  devUrl?: string;
+export type EmailDeliveryConfig =
+  | { mode: "development" }
+  | { mode: "resend"; apiKey: string; from: string };
+
+export type DeliveryResult =
+  | { sent: false; devUrl: string }
+  | { sent: true; messageId: string };
+
+export function emailDeliveryConfig({
+  nodeEnv = process.env.NODE_ENV,
+  apiKey = process.env.RESEND_API_KEY,
+  from = process.env.AUTH_EMAIL_FROM,
+}: {
+  nodeEnv?: string;
+  apiKey?: string;
+  from?: string;
+} = {}): EmailDeliveryConfig {
+  const normalizedKey = apiKey?.trim();
+  const normalizedFrom = from?.trim();
+
+  if (Boolean(normalizedKey) !== Boolean(normalizedFrom)) {
+    throw new Error(
+      "RESEND_API_KEY and AUTH_EMAIL_FROM must be configured together.",
+    );
+  }
+
+  if (normalizedKey && normalizedFrom) {
+    return { mode: "resend", apiKey: normalizedKey, from: normalizedFrom };
+  }
+
+  if (nodeEnv === "production") {
+    throw new Error(
+      "RESEND_API_KEY and AUTH_EMAIL_FROM are required in production.",
+    );
+  }
+
+  return { mode: "development" };
 }
 
 /**
@@ -71,25 +100,29 @@ export interface DeliveryResult {
 export async function sendMagicLink(
   email: string,
   url: string,
+  options: {
+    config?: EmailDeliveryConfig;
+    fetcher?: typeof fetch;
+  } = {},
 ): Promise<DeliveryResult> {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.AUTH_EMAIL_FROM;
+  const config = options.config ?? emailDeliveryConfig();
+  const fetcher = options.fetcher ?? fetch;
 
-  if (!apiKey || !from) {
+  if (config.mode === "development") {
     console.warn(
       `[auth] Email is not configured (RESEND_API_KEY / AUTH_EMAIL_FROM). Sign-in link for ${email}: ${url}`,
     );
     return { sent: false, devUrl: url };
   }
 
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await fetcher("https://api.resend.com/emails", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      Authorization: `Bearer ${config.apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from,
+      from: config.from,
       to: email,
       subject: "Your Alpha sign-in link",
       text: [
@@ -108,7 +141,17 @@ export async function sendMagicLink(
     throw new Error(`Resend rejected the message (${response.status}): ${detail}`);
   }
 
-  return { sent: true };
+  const payload: unknown = await response.json();
+  const messageId =
+    payload && typeof payload === "object" && "id" in payload
+      ? (payload as { id?: unknown }).id
+      : null;
+
+  if (typeof messageId !== "string" || messageId.length === 0) {
+    throw new Error("Resend accepted the request but did not return a message id.");
+  }
+
+  return { sent: true, messageId };
 }
 
 function emailHtml(url: string): string {

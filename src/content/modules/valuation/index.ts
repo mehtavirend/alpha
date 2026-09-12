@@ -25,8 +25,8 @@ const diluted = ["val-diluted"];
 export const valuation: Module = {
   id: "valuation",
   name: "Valuation",
-  tagline: "Value the business, then defend the range",
-  description: "Build the bridge from operating performance to enterprise value, equity value, and a recommendation that survives follow-up questions.",
+  tagline: "Enterprise value, equity value, multiples, comparable companies, and transaction analysis",
+  description: "Covers enterprise and equity value, diluted shares, trading and transaction multiples, comparable companies, precedent transactions, and methodology selection.",
   accent: "#60a5fa",
   icon: "◧",
   concepts: [

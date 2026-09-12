@@ -8,14 +8,12 @@ import { getConcept, MODULES } from "@/content";
 import { recommendNext } from "@/lib/adaptive";
 import { unlockedModuleIds } from "@/lib/plan";
 import { usePlan } from "@/components/auth/Providers";
-import { effectiveStrength, type ConceptMastery } from "@/lib/mastery";
+import { band, BAND_LABEL, effectiveStrength } from "@/lib/mastery";
 import { conceptResultsForSession } from "@/lib/sessionResults";
 import { useProgress, BONUS_PER_XP } from "@/store/progress";
 import {
   ArrowRight,
   Button,
-  Grade,
-  Label,
   Meter,
   bonus,
   cx,
@@ -28,25 +26,16 @@ export function SessionResults({
   questions,
   accuracy,
   xpEarned,
-  stars,
   elapsed,
   outcomes,
-  unresolvedReviewCount,
-  mode,
 }: {
   title: string;
   crumbs: string[];
   questions: Question[];
   accuracy: number;
   xpEarned: number;
-  stars: number;
   elapsed: number;
   outcomes: Record<string, boolean>;
-  unresolvedReviewCount: number;
-  /** Session kind plus the start snapshot retained by the session contract. */
-  mode:
-    | { kind: "level"; before: Record<string, ConceptMastery> }
-    | { kind: "review"; before: Record<string, ConceptMastery> };
 }) {
   const router = useRouter();
   const plan = usePlan();
@@ -65,6 +54,7 @@ export function SessionResults({
         id: result.conceptId,
         label: concept.name,
         value: effectiveStrength(after),
+        bandLabel: BAND_LABEL[band(after)],
         attempted: result.attempted,
         correct: result.correct,
       };
@@ -79,20 +69,18 @@ export function SessionResults({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       >
-        <Label>{crumbs.join(" · ")}</Label>
+        <div className="mono flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[var(--ink-3)]">
+          {crumbs.map((crumb, i) => (
+            <span key={crumb} className="flex items-center gap-3">
+              {i > 0 ? <span className="h-3 w-px bg-[var(--rule-2)]" aria-hidden /> : null}
+              {crumb}
+            </span>
+          ))}
+        </div>
         <h1 className="serif mt-4 text-[38px] leading-[1.15] md:text-[48px]">
           {headline(accuracy)}
         </h1>
         <p className="mt-3 text-[15px] text-[var(--ink-2)]">{title}</p>
-
-        {mode.kind === "level" ? (
-          <div className="mt-6 flex items-center gap-3">
-            <Grade count={stars} size={8} gap={5} />
-            <span className="mono text-[11px] text-[var(--ink-3)]">
-              {stars} of 3
-            </span>
-          </div>
-        ) : null}
 
         <div className="sheet mt-10 grid grid-cols-2 [&>div]:border-[var(--rule)] [&>div:nth-child(n+3)]:border-t [&>div:nth-child(2n)]:border-l md:grid-cols-4 md:[&>div:nth-child(n+2)]:border-l md:[&>div:nth-child(n+3)]:border-t-0">
           <Stat label="First-try" value={`${Math.round(accuracy * 100)}%`} />
@@ -103,18 +91,15 @@ export function SessionResults({
 
         {rows.length > 0 ? (
           <section className="mt-14">
-            <Label>Concept performance from this level</Label>
-            <p className="mt-2 max-w-[680px] text-[13.5px] leading-[1.65] text-[var(--ink-2)]">
-              This separates what happened in this level from Alpha&apos;s longer-term
-              mastery estimate. Concepts with lower estimates are prioritised in your
-              weakness review.
-            </p>
+            <h2 className="serif text-[25px] leading-[1.2] md:text-[28px]">
+              Concept performance from this level
+            </h2>
 
-            <div className="sheet mt-5 overflow-hidden">
-              <div className="meta hidden grid-cols-[minmax(0,1fr)_150px_minmax(180px,0.9fr)] gap-6 border-b border-[var(--rule)] bg-[var(--sheet-2)] px-5 py-3 sm:grid">
+            <div className="sheet mt-6 overflow-hidden">
+              <div className="meta hidden grid-cols-[minmax(0,1fr)_120px_minmax(190px,0.85fr)] gap-6 border-b border-[var(--rule)] bg-[var(--sheet-2)] px-6 py-3 sm:grid">
                 <span>Concept</span>
-                <span>This level</span>
-                <span>Current mastery estimate</span>
+                <span className="text-right">This level</span>
+                <span>Mastery estimate</span>
               </div>
               <ul>
                 {rows.map((row) => {
@@ -124,18 +109,40 @@ export function SessionResults({
                       : row.value < 0.65
                         ? "var(--brass)"
                         : "var(--linked)";
+                  // Green only for a clean sweep, red only for a blank. A
+                  // partial score is neither, and colouring it red reads as
+                  // "you got none of these".
+                  const scoreColor =
+                    row.correct === row.attempted
+                      ? "var(--linked)"
+                      : row.correct === 0
+                        ? "var(--flag)"
+                        : "var(--ink)";
                   return (
                     <li
                       key={row.id}
-                      className="grid gap-3 border-b border-[var(--rule)] px-5 py-4 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_150px_minmax(180px,0.9fr)] sm:items-center sm:gap-6"
+                      className="grid gap-3 border-b border-[var(--rule)] px-6 py-5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_120px_minmax(190px,0.85fr)] sm:items-center sm:gap-6"
                     >
-                      <span className="text-[14.5px] font-medium">{row.label}</span>
-                      <span className="mono text-[11.5px] text-[var(--ink-2)]">
-                        {row.correct} of {row.attempted} correct
-                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-medium leading-tight">{row.label}</p>
+                        <p className="meta mt-1.5">{row.bandLabel}</p>
+                      </div>
+
+                      <div className="flex items-baseline gap-1.5 sm:justify-end">
+                        <span
+                          className="mono text-[17px] leading-none"
+                          style={{ color: scoreColor }}
+                        >
+                          {row.correct}
+                        </span>
+                        <span className="mono text-[12px] text-[var(--ink-3)]">
+                          / {row.attempted}
+                        </span>
+                      </div>
+
                       <span className="flex items-center gap-3">
-                        <Meter value={row.value} color={tone} height={5} />
-                        <span className="mono w-[38px] shrink-0 text-right text-[12px]">
+                        <Meter value={row.value} color={tone} height={6} />
+                        <span className="mono w-[40px] shrink-0 text-right text-[12.5px]">
                           {Math.round(row.value * 100)}%
                         </span>
                       </span>
@@ -157,23 +164,12 @@ export function SessionResults({
               <ArrowRight />
             </Button>
           ) : null}
-          {unresolvedReviewCount > 0 && (mode.kind === "review" || missed > 0) ? (
-            <Link href="/practice">
-              <Button variant="outline" size="lg" className="w-full sm:w-auto">
-                Review weaknesses · {unresolvedReviewCount}
-              </Button>
-            </Link>
-          ) : null}
           <Link href="/learn">
             <Button variant="outline" size="lg" className="w-full sm:w-auto">
               Back to path
             </Button>
           </Link>
         </div>
-
-        {next ? (
-          <p className="mono mt-5 text-[11.5px] text-[var(--ink-3)]">{next.reason}</p>
-        ) : null}
       </motion.div>
     </div>
   );

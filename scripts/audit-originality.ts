@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { ALL_QUESTIONS } from "../src/content";
+import { ALL_QUESTIONS, MODULES } from "../src/content";
+import { buildLevelLesson } from "../src/content/lessons";
+import { JARGON } from "../src/content/glossary";
 
 const guidePath = process.argv[2];
 const NGRAM_SIZE = 8;
@@ -66,11 +68,51 @@ const guideText = decodeXml(
 const sourceNgrams = new Set(ngrams(normalize(guideText)));
 const matches: { questionId: string; phrase: string }[] = [];
 
-for (const question of ALL_QUESTIONS) {
+/**
+ * Lesson prose is shown to students just like a question is, so it is audited
+ * against the reference guide on the same terms.
+ */
+const lessonEntries: { id: string; text: string }[] = [];
+for (const mod of MODULES) {
+  for (const level of mod.levels) {
+    const lesson = buildLevelLesson(level, mod);
+    lessonEntries.push({
+      id: `${level.id} lesson`,
+      text: lesson.pages
+        .flatMap((page) => [
+          page.lead,
+          ...page.paragraphs,
+          ...(page.conceptSections ?? []).flatMap((section) => [
+            section.explanation,
+          ]),
+          ...(page.examples ?? []).flatMap((example) => [
+            example.question,
+            example.response,
+          ]),
+          page.diagram?.caption,
+        ])
+        .join(" "),
+    });
+  }
+}
+
+/** Glossary definitions are shown to students, so they are audited too. */
+const glossaryEntries = Object.entries(JARGON).map(([term, definition]) => ({
+  id: `glossary: ${term}`,
+  text: definition,
+}));
+
+const corpus: { id: string; text: string }[] = [
+  ...ALL_QUESTIONS.map((question) => ({ id: question.id, text: questionText(question) })),
+  ...lessonEntries,
+  ...glossaryEntries,
+];
+
+for (const entry of corpus) {
   const seen = new Set<string>();
-  for (const phrase of ngrams(normalize(questionText(question)))) {
+  for (const phrase of ngrams(normalize(entry.text))) {
     if (sourceNgrams.has(phrase) && !seen.has(phrase)) {
-      matches.push({ questionId: question.id, phrase });
+      matches.push({ questionId: entry.id, phrase });
       seen.add(phrase);
     }
   }
@@ -81,5 +123,7 @@ if (matches.length > 0) {
   for (const match of matches) console.error(`${match.questionId}: ${match.phrase}`);
   process.exitCode = 1;
 } else {
-  console.log(`No exact ${NGRAM_SIZE}-word overlaps found across ${ALL_QUESTIONS.length} questions.`);
+  console.log(
+    `No exact ${NGRAM_SIZE}-word overlaps found across ${ALL_QUESTIONS.length} questions and ${lessonEntries.length} lessons.`,
+  );
 }

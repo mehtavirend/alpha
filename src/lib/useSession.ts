@@ -1,12 +1,17 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Question } from "@/content/types";
 import { DIFFICULTY_WEIGHT } from "@/content/types";
 import { emptyAnswer, grade, isAnswerComplete, type AnswerValue, type GradeResult } from "@/lib/grade";
 import { advanceOnePass } from "@/lib/sessionState";
 import type { AnswerSource } from "@/lib/reviewQueue";
 import { useProgress, XP_PER_CORRECT } from "@/store/progress";
+import {
+  isResumableDraft,
+  sessionStateFromDraft,
+  type SessionDraft,
+} from "@/lib/sessionDraft";
 
 export type SessionPhase = "answering" | "feedback" | "done";
 
@@ -20,6 +25,12 @@ interface SessionInternal {
   combo: number;
   bestCombo: number;
   xpEarned: number;
+}
+
+interface SessionPersistence {
+  key: string;
+  draft?: SessionDraft;
+  ready: boolean;
 }
 
 export interface SessionApi {
@@ -57,8 +68,14 @@ export function useSession(
   levelId: string,
   source: AnswerSource = "level",
   sourceQuestionIds: Record<string, string> = {},
+  persistence?: SessionPersistence,
 ): SessionApi {
   const recordAnswer = useProgress((s) => s.recordAnswer);
+  const saveSessionDraft = useProgress((s) => s.saveSessionDraft);
+  const clearSessionDraft = useProgress((s) => s.clearSessionDraft);
+  const restored = useRef(false);
+  const skipNextPersist = useRef(false);
+  const cleared = useRef(false);
 
   const [state, setState] = useState<SessionInternal>(() => ({
     index: 0,
@@ -71,6 +88,36 @@ export function useSession(
   }));
 
   const question = questions[Math.min(state.index, questions.length - 1)];
+
+  useEffect(() => {
+    if (!persistence?.ready || restored.current) return;
+    restored.current = true;
+    if (!isResumableDraft(persistence.draft, questions.map((item) => item.id))) return;
+    skipNextPersist.current = true;
+    setState(sessionStateFromDraft(persistence.draft));
+  }, [persistence?.draft, persistence?.ready, questions]);
+
+  useEffect(() => {
+    if (!persistence?.ready || !restored.current) return;
+    if (skipNextPersist.current) {
+      skipNextPersist.current = false;
+      return;
+    }
+    const phase = state.phase;
+    if (phase === "done") {
+      if (!cleared.current) {
+        cleared.current = true;
+        clearSessionDraft(persistence.key);
+      }
+      return;
+    }
+    saveSessionDraft(persistence.key, {
+      questionIds: questions.map((item) => item.id),
+      ...state,
+      phase,
+      updatedAt: Date.now(),
+    });
+  }, [clearSessionDraft, persistence?.key, persistence?.ready, questions, saveSessionDraft, state]);
 
   const setAnswer = useCallback((answer: AnswerValue) => {
     setState((s) => (s.phase === "answering" ? { ...s, answer } : s));

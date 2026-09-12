@@ -25,21 +25,29 @@ export function UpNext({
   const router = useRouter();
 
   return (
-    <section className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--navy)] text-white shadow-[var(--shadow-raise)]">
-      <div className="flex flex-col gap-7 px-6 py-7 md:flex-row md:items-center md:justify-between md:gap-12 md:px-9 md:py-8">
+    <section className="relative overflow-hidden rounded-[var(--radius-lg)] bg-[var(--navy)] text-white shadow-[var(--shadow-raise)]">
+      {/* The module's own colour, the same rule its sheet carries below. */}
+      {nextModule ? (
+        <span
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-[3px]"
+          style={{ background: nextModule.accent }}
+        />
+      ) : null}
+      <div className="flex flex-col gap-8 px-6 py-8 md:flex-row md:items-center md:justify-between md:gap-12 md:px-9 md:py-9">
         <div className="min-w-0">
-          <p className="text-[13px] font-medium text-white/55">
+          <p className="text-[13px] font-medium tracking-[0.01em] text-white/75">
             {started ? "Up next" : "Start here"}
           </p>
 
           {recommendation && nextModule ? (
             <>
-              <p className="mono mt-3 text-[11.5px] text-white/60">
-                {nextModule.name} · Level{" "}
-                {String(recommendation.level.index).padStart(2, "0")} ·{" "}
-                {recommendation.level.questions.length} questions
-              </p>
-              <h2 className="serif mt-1.5 text-[28px] leading-[1.2] md:text-[34px]">
+              {/*
+                Title first, then its summary, then the pills. The pills describe
+                the level, so they read as its caption. Wedged above the heading
+                they pushed the title off the block's optical centre.
+              */}
+              <h2 className="serif mt-2.5 text-[28px] leading-[1.15] md:text-[34px]">
                 {recommendation.level.title}
               </h2>
               {/*
@@ -47,9 +55,29 @@ export function UpNext({
                 level carries one, so the line is present and roughly the same
                 length whichever level comes up.
               */}
-              <p className="mt-2.5 max-w-[560px] text-[14.5px] leading-[1.6] text-white/70">
+              <p className="mt-2 max-w-[560px] text-[14.5px] leading-[1.6] text-white/80">
                 {recommendation.level.summary}
               </p>
+              {/* Chips, not hairlines. An outline alone at 20% white was
+                  legible on a monitor and gone on a laptop in daylight. */}
+              <div className="mt-4 flex flex-wrap gap-1.5 text-[11.5px] font-medium">
+                <span
+                  className="rounded-[4px] border px-2.5 py-[4px]"
+                  style={{
+                    borderColor: `color-mix(in srgb, ${nextModule.accent} 55%, white)`,
+                    background: `color-mix(in srgb, ${nextModule.accent} 22%, transparent)`,
+                    color: `color-mix(in srgb, ${nextModule.accent} 22%, white)`,
+                  }}
+                >
+                  {nextModule.name}
+                </span>
+                <span className="rounded-[4px] border border-white/35 bg-white/[0.08] px-2.5 py-[4px] text-white/90">
+                  Level {String(recommendation.level.index).padStart(2, "0")}
+                </span>
+                <span className="rounded-[4px] border border-white/35 bg-white/[0.08] px-2.5 py-[4px] text-white/90">
+                  {recommendation.level.questions.length} questions
+                </span>
+              </div>
             </>
           ) : (
             <div className="mt-3 space-y-3">

@@ -39,11 +39,13 @@ export async function POST(request: Request) {
 
   try {
     const token = await createMagicToken(address);
-    const url = new URL("/verify", request.url);
+    const url = new URL("/verify", process.env.AUTH_URL || request.url);
     url.searchParams.set("token", token);
 
     const result = await sendMagicLink(address, url.toString());
-    return NextResponse.json({ sent: result.sent, devUrl: result.devUrl });
+    return NextResponse.json(
+      result.sent ? { sent: true } : { sent: false, devUrl: result.devUrl },
+    );
   } catch (error) {
     console.error("[auth] Could not send sign-in link:", error);
     return NextResponse.json(

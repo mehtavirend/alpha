@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Alpha
 
-## Getting Started
+Adaptive practice for investment-banking interview technicals.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`AUTH_SECRET` is required. Generate it with:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx auth secret
+```
 
-## Learn More
+## Real email sign-in
 
-To learn more about Next.js, take a look at the following resources:
+Alpha uses passwordless sign-in. A user enters an email address, receives a
+ten-minute confirmation link, and clicking the link creates their signed
+session and opens `/learn`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Create a Resend account and API key.
+2. Add and verify a domain in Resend. This is required to send to users other
+   than the address that owns the Resend account.
+3. Add these values to `.env.local`:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```dotenv
+AUTH_URL=http://localhost:3000
+RESEND_API_KEY=re_your_key
+AUTH_EMAIL_FROM="Alpha <login@auth.yourdomain.com>"
+```
 
-## Deploy on Vercel
+The sender must use a domain verified in the same Resend account as the API
+key. Restart the development server after changing environment variables.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+When both Resend variables are blank in development, the sign-in screen shows
+a clearly labelled local verification link. It never claims an email was sent.
+Production fails closed unless both variables are configured.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This version has no database. Identity is represented by a signed session and
+learning progress is stored in that browser's `localStorage`. Persistent
+cross-device accounts, single-use links, billing, and account recovery require
+a database and an Auth.js adapter.
+
+## Verification
+
+```bash
+npm test
+npm run lint
+npm run build
+```

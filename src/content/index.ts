@@ -5,6 +5,7 @@ import { dcf } from "./modules/dcf";
 import { ma } from "./modules/ma";
 import { lbo } from "./modules/lbo";
 import { restructuring } from "./modules/restructuring";
+import { LEVEL_HINTS } from "./hints";
 
 /**
  * Module order defines the recommended path through the curriculum. Accounting
@@ -12,7 +13,34 @@ import { restructuring } from "./modules/restructuring";
  * derivatives, then the transaction modules. Restructuring sits last because it
  * reads a capital structure that has already stopped working.
  */
-export const MODULES: Module[] = [accounting, valuation, dcf, ma, lbo, restructuring];
+const AUTHORED_MODULES: Module[] = [accounting, valuation, dcf, ma, lbo, restructuring];
+
+/**
+ * Attach the closing hint for each level.
+ *
+ * Modules author questions in different styles, some as literals and some
+ * through factory helpers, so the hint is applied here where every level looks
+ * the same. An authored hint on the question always wins.
+ */
+function withClosingHints(modules: Module[]): Module[] {
+  return modules.map((mod) => ({
+    ...mod,
+    levels: mod.levels.map((level) => {
+      const hint = LEVEL_HINTS[level.id];
+      if (!hint) return level;
+
+      const lastIndex = level.questions.length - 1;
+      return {
+        ...level,
+        questions: level.questions.map((question, index) =>
+          index === lastIndex && !question.hint ? { ...question, hint } : question,
+        ),
+      };
+    }),
+  }));
+}
+
+export const MODULES: Module[] = withClosingHints(AUTHORED_MODULES);
 
 export const curriculum: Curriculum = { modules: MODULES };
 

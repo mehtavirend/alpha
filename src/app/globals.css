@@ -249,6 +249,13 @@ input[type="number"] {
   transform-origin: left;
   animation: alpha-band 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+.animate-correct-sweep {
+  animation: alpha-correct-sweep 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes alpha-correct-sweep {
+  from { transform: scaleX(0); opacity: 0.3; }
+  to { transform: scaleX(1); opacity: 1; }
+}
 
 /*
  * Scroll reveal. The element is hidden by the class alone, so anything that
@@ -281,6 +288,7 @@ input[type="number"] {
   .animate-sheet-up,
   .animate-band,
   .animate-draw path,
+  .animate-correct-sweep,
   .reveal[data-shown="true"],
   .caret {
     animation: none;

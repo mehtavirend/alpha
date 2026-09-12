@@ -73,8 +73,8 @@ function model(
 export const lbo: Module = {
   id: "lbo",
   name: "LBO",
-  tagline: "Leverage, cash flow, sponsor returns",
-  description: "Build an LBO from purchase price through exit returns, then defend the financing, operating case, and downside like an investor.",
+  tagline: "Sources and uses, debt schedules, cash sweeps, exit assumptions, MoIC, and IRR",
+  description: "Covers sources and uses, debt capacity and schedules, operating cases, cash sweeps, covenants, exit assumptions, MoIC, IRR, and downside analysis.",
   accent: "#f472b6",
   icon: "◑",
   concepts: [

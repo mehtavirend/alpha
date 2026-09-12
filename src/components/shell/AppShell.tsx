@@ -1,22 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useMemo } from "react";
-import { recommendNext } from "@/lib/adaptive";
-import { MODULES } from "@/content";
-import { unlockedModuleIds } from "@/lib/plan";
-import { usePlan } from "@/components/auth/Providers";
-import { useProgress } from "@/store/progress";
-import { ArrowRight, Button, cx, useHydrated } from "@/components/ui/primitives";
+import { Button, cx } from "@/components/ui/primitives";
 
 /**
- * Two destinations only. Drills and the full record are reached from the Learn
- * page itself, where they sit next to the data they act on.
+ * The three primary destinations mirror the product loop: learn the material,
+ * drill the weak points, then manage access.
  */
 const NAV = [
   { href: "/learn", label: "Learn" },
+  { href: "/practice", label: "Drill" },
   { href: "/pricing", label: "Pricing" },
 ];
 
@@ -51,36 +46,17 @@ export function Container({
  */
 function TopBar() {
   const pathname = usePathname();
-  const router = useRouter();
-  const hydrated = useHydrated();
-
-  const levels = useProgress((s) => s.levels);
-  const mastery = useProgress((s) => s.mastery);
-
-  const plan = usePlan();
-  const allowedModules = useMemo(
-    () => unlockedModuleIds(plan, MODULES.map((m) => m.id)),
-    [plan],
-  );
-
-  const next = useMemo(
-    () =>
-      hydrated
-        ? recommendNext({ mastery, levels, allowedModules })
-        : undefined,
-    [hydrated, mastery, levels, allowedModules],
-  );
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--rule)] bg-[var(--desk)]/90 backdrop-blur-md">
       <Container className="relative flex h-[62px] items-center justify-between gap-6">
-        <Link href="/learn" aria-label="Alpha home">
+        <Link href="/" aria-label="Alpha home">
           <span className="serif text-[22px] font-semibold tracking-[-0.02em]">Alpha</span>
         </Link>
 
         {/* Centred independently of the wordmark, so the pair stays put as the
             surrounding elements change width. */}
-        <nav className="absolute left-1/2 flex -translate-x-1/2 items-center gap-7">
+        <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-7 md:flex">
           {NAV.map(({ href, label }) => {
             const active = pathname.startsWith(href);
             return (
@@ -104,17 +80,7 @@ function TopBar() {
         <div className="flex items-center gap-4">
           <Button
             size="sm"
-            disabled={!next}
-            onClick={() => next && router.push(`/session/${next.level.id}`)}
-          >
-            Resume
-            <ArrowRight />
-          </Button>
-
-          <Button
-            size="sm"
             variant="outline"
-            className="hidden sm:inline-flex"
             onClick={() => signOut({ callbackUrl: "/" })}
           >
             Sign out

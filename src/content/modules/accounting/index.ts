@@ -32,9 +32,9 @@ function completeLegacyChoiceFeedback(module: Module): Module {
 const accountingDraft: Module = {
   id: "accounting",
   name: "Accounting",
-  tagline: "The three statements, cold",
+  tagline: "Financial statements, accruals, working capital, taxes, and statement linkages",
   description:
-    "Every technical interview starts here. If you cannot link the statements without hesitating, nothing downstream holds up.",
+    "Covers the Income Statement, Cash Flow Statement, Balance Sheet, accrual accounting, working capital, non-cash charges, taxes, equity accounts, and three-statement mechanics.",
   accent: "#0e7a52",
   icon: "◵",
   concepts: [
@@ -1329,6 +1329,7 @@ const accountingDraft: Module = {
               { id: "re", label: "Retained earnings", response: "delta", answer: -42 },
             ] },
           ],
+          hint: "Stock compensation moves equity twice. Check paid-in capital as well as retained earnings.",
           explanation: "The impairment reduces pre-tax income by $60 and net income by $42. Adding back the non-cash charge leaves cash up $18 from the tax shield. The asset falls $60, cash rises $18, and both total assets and retained earnings fall $42.",
         },
       ],
@@ -1516,6 +1517,7 @@ const accountingDraft: Module = {
               { id: "re", label: "Retained earnings", response: "delta", answer: 40 },
             ] },
           ],
+          hint: "Ask whether the Income Statement is involved at all before calculating anything.",
           explanation: "The credit purchase creates inventory and accounts payable. The sale removes the inventory, creates $90 of receivables, and earns a $40 profit. No cash changes. Assets rise $90, while liabilities rise $50 and equity rises $40.",
         },
       ],

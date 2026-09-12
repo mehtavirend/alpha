@@ -1,4 +1,4 @@
-import type { Concept, Level, ModuleId, Question } from "@/content/types";
+import { DIFFICULTY_WEIGHT, type Concept, type Level, type ModuleId, type Question } from "@/content/types";
 import {
   ALL_CONCEPTS,
   ALL_LEVELS,
@@ -143,7 +143,16 @@ export interface PracticeSession {
   sourceQuestionIds: Record<string, string>;
   /** Concepts the drill is aimed at, in priority order. */
   targets: Concept[];
+  /**
+   * Queue position. A student with a hundred open misses cannot see them all
+   * in one set, so the page states how many this set clears and how many stay
+   * in the queue rather than implying the whole backlog is in front of them.
+   */
+  openMissesInSet: number;
+  openMissesRemaining: number;
 }
+
+export const DRILL_SIZE = 12;
 
 /**
  * Build an ad-hoc drill from the student's weakest attempted concepts.
@@ -156,7 +165,7 @@ export function buildPracticeSession(
   mastery: Record<string, ConceptMastery>,
   reviewQueue: ReviewQueue,
   recentlyCorrect: Set<string>,
-  size = 8,
+  size = DRILL_SIZE,
   now: number = Date.now(),
   allowedModules?: Set<ModuleId>,
 ): PracticeSession {
@@ -219,6 +228,32 @@ export function buildPracticeSession(
     }
   }
 
-  const questions = [...unresolved, ...primary, ...fallback].slice(0, size);
-  return { questions, targets, sourceQuestionIds };
+  const eligibleRemainder = ALL_LEVELS
+    .filter((level) => !allowedModules || allowedModules.has(level.moduleId))
+    .flatMap((level) => level.questions)
+    .filter((question) => !seen.has(question.id))
+    .sort((a, b) => {
+      const aRecent = recentlyCorrect.has(a.id) ? 1 : 0;
+      const bRecent = recentlyCorrect.has(b.id) ? 1 : 0;
+      if (aRecent !== bRecent) return aRecent - bRecent;
+      const aMastery = mastery[a.concepts[0]];
+      const bMastery = mastery[b.concepts[0]];
+      const aStrength = aMastery ? effectiveStrength(aMastery, now) : 0.3;
+      const bStrength = bMastery ? effectiveStrength(bMastery, now) : 0.3;
+      return (
+        aStrength - bStrength ||
+        DIFFICULTY_WEIGHT[b.difficulty] - DIFFICULTY_WEIGHT[a.difficulty] ||
+        a.id.localeCompare(b.id)
+      );
+    });
+
+  const questions = [...unresolved, ...primary, ...fallback, ...eligibleRemainder].slice(0, size);
+  const openMissesInSet = Math.min(unresolved.length, size);
+  return {
+    questions,
+    targets,
+    sourceQuestionIds,
+    openMissesInSet,
+    openMissesRemaining: Math.max(0, open.length - openMissesInSet),
+  };
 }
