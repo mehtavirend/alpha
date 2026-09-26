@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import type { Level, Question } from "@/content/types";
 import type { LevelLesson } from "@/content/lessons";
+import type { LevelFlowStep } from "@/content/levelFlow";
+import { stepForQuestion } from "@/content/levelFlow";
 import { rebuttalFor } from "@/lib/grade";
 import { useSession } from "@/lib/useSession";
 import { useProgress, BONUS_PER_XP } from "@/store/progress";
@@ -26,9 +28,10 @@ import { hintFor } from "@/content/hints";
 import { SessionResults } from "./SessionResults";
 import { usePlan } from "@/components/auth/Providers";
 import { type Plan } from "@/lib/plan";
-import { LessonArticle } from "./LessonReader";
-import { LevelShell, type LevelQuestionState, type LevelStage } from "./LevelShell";
+import { FlowStepArticle, annotateFlow } from "./LessonReader";
+import { LevelShell, type LevelQuestionState } from "./LevelShell";
 import { draftKey, isResumableDraft } from "@/lib/sessionDraft";
+import { ReviewOverlay } from "./ReviewOverlay";
 
 export function SessionPlayer({
   questions,
@@ -38,6 +41,7 @@ export function SessionPlayer({
   mode,
   sourceQuestionIds = {},
   lesson,
+  flow = [],
   level,
   moduleName,
   beginWithQuestions = false,
@@ -51,6 +55,8 @@ export function SessionPlayer({
   mode: "level" | "review";
   sourceQuestionIds?: Record<string, string>;
   lesson?: LevelLesson;
+  /** The level's interleaved read/quiz sequence. Empty for review sessions. */
+  flow?: LevelFlowStep[];
   level?: Level;
   moduleName?: string;
   beginWithQuestions?: boolean;
@@ -66,15 +72,21 @@ export function SessionPlayer({
   const completeLevel = useProgress((s) => s.completeLevel);
 
   const committed = useRef(false);
-  const [activeStage, setActiveStage] = useState<LevelStage>(
-    mode === "level" && !beginWithQuestions ? "fundamentals" : "quiz",
-  );
-  // The furthest point the student has actually reached. Stages beyond it are
-  // locked, so the outline reads as a sequence rather than a menu.
-  const [reachedStage, setReachedStage] = useState<LevelStage>(
-    mode === "level" && !beginWithQuestions ? "fundamentals" : "quiz",
-  );
-  const quizActive = mode === "review" || activeStage === "quiz";
+  const initialStepId = useMemo(() => {
+    if (mode !== "level" || flow.length === 0) return "";
+    if (!beginWithQuestions) return flow[0].id;
+    return stepForQuestion(flow, questions[0]?.id)?.id ?? flow[0].id;
+    // Computed once for the initial state only; intentionally not reactive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [activeStepId, setActiveStepId] = useState<string>(initialStepId);
+  // The furthest point the student has actually reached. Steps beyond it are
+  // locked, so the rail reads as a sequence rather than a menu.
+  const [reachedStepId, setReachedStepId] = useState<string>(initialStepId);
+  const activeIndex = flow.findIndex((step) => step.id === activeStepId);
+  const activeStep = activeIndex === -1 ? undefined : flow[activeIndex];
+  const activeIsQuizKind = activeStep?.kind === "quiz" || activeStep?.kind === "interview-quiz";
+  const quizActive = mode === "review" || activeIsQuizKind;
   const session = useSession(questions, levelId, mode, sourceQuestionIds, mode === "level" ? {
     key: sessionKey,
     draft: resumableDraft ? persistedDraft : undefined,
@@ -82,14 +94,72 @@ export function SessionPlayer({
   } : undefined);
   const elapsed = useElapsed(quizActive && session.phase !== "done");
 
+  // Quiz steps the student has actually opened (via "Start quiz" or a rail
+  // click), as opposed to merely owning the live question. Distinguishes
+  // "continuing this concept's quiz" (stay put) from "reaching a new
+  // concept's quiz for the first time" (land on its read step first, not
+  // the quiz itself) in the real-progression effect below.
+  const enteredQuizStepIds = useRef<Set<string>>(new Set(activeIsQuizKind ? [activeStepId] : []));
+
+  const moveToStep = (stepId: string) => {
+    const target = flow.find((step) => step.id === stepId);
+    if (target?.kind === "quiz" || target?.kind === "interview-quiz") {
+      enteredQuizStepIds.current.add(stepId);
+    }
+    setActiveStepId(stepId);
+    setReachedStepId((current) => {
+      const currentIndex = flow.findIndex((step) => step.id === current);
+      const targetIndex = flow.findIndex((step) => step.id === stepId);
+      return targetIndex > currentIndex ? stepId : current;
+    });
+  };
+
+  // A resumable draft restores the student's live question, not necessarily
+  // the first step, so jump the rail to whichever step owns that question.
+  // The draft itself keeps being re-saved as the student plays (it's the
+  // live persistence, not a one-time snapshot), so a ref guards this to fire
+  // only the first time a resumable draft is seen at mount/hydration --
+  // otherwise every later save would re-fire this and drag the student
+  // straight back into whatever quiz question is current, overriding the
+  // "land on the read step first" behavior below every time it updates.
+  const resumeHandled = useRef(false);
   useEffect(() => {
-    if (!resumableDraft || activeStage === "quiz") return;
-    setActiveStage("quiz");
-    setReachedStage("quiz");
+    if (resumeHandled.current || !resumableDraft || flow.length === 0) return;
+    resumeHandled.current = true;
+    const targetQuestion = questions[persistedDraft?.index ?? 0];
+    const owningStep = targetQuestion ? stepForQuestion(flow, targetQuestion.id) : undefined;
+    if (!owningStep || activeStepId === owningStep.id) return;
+    moveToStep(owningStep.id);
     const url = new URL(window.location.href);
     url.searchParams.set("phase", "questions");
     window.history.replaceState(window.history.state, "", url);
-  }, [activeStage, resumableDraft]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumableDraft, persistedDraft?.index]);
+
+  // Real progression (advancing past the last question of a step's quiz)
+  // moves the rail forward. Landing straight in a concept's quiz the first
+  // time would skip its pre-read, so a step reached this way for the first
+  // time lands on its preceding read step instead; only a quiz already
+  // opened goes straight to the live question. A ref distinguishes real
+  // progression from the initial mount/restore, which must not jump on its
+  // own.
+  const previousQuestionId = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousQuestionId.current;
+    previousQuestionId.current = session.question.id;
+    if (previous === null || previous === session.question.id || flow.length === 0) return;
+    const owningStep = stepForQuestion(flow, session.question.id);
+    if (!owningStep) return;
+    if (enteredQuizStepIds.current.has(owningStep.id)) {
+      moveToStep(owningStep.id);
+      return;
+    }
+    const owningIndex = flow.findIndex((step) => step.id === owningStep.id);
+    const precedingStep = flow[owningIndex - 1];
+    const readsFirst = precedingStep?.kind === "read" || precedingStep?.kind === "interview-read";
+    moveToStep(readsFirst ? precedingStep.id : owningStep.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.question.id]);
 
   useEffect(() => {
     if (session.phase !== "done" || committed.current) return;
@@ -97,10 +167,23 @@ export function SessionPlayer({
     if (mode === "level") completeLevel(levelId, session.accuracy);
   }, [session.phase, session.accuracy, mode, levelId, completeLevel]);
 
+  const annotation = useMemo(
+    () =>
+      annotateFlow(
+        flow,
+        lesson?.pages.find((page) => page.id === "fundamentals"),
+        lesson?.pages.find((page) => page.id === "applications"),
+      ),
+    [flow, lesson],
+  );
+
   // Desktop keyboard flow: letter or digit picks an option, Enter checks and continues.
+  // Suppressed while reviewing a past question: these act on the live
+  // question regardless of what's on screen, so without this guard they
+  // would silently submit or advance the live question in the background.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!quizActive || session.phase === "done") return;
+      if (!quizActive || session.phase === "done" || session.reviewingId !== null) return;
       const target = e.target as HTMLElement | null;
       const typing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
 
@@ -153,53 +236,55 @@ export function SessionPlayer({
   const correct = session.result?.correct;
   const rebuttal = session.result ? rebuttalFor(session.question, session.answer) : undefined;
 
-  if (mode === "level" && lesson && level && moduleName) {
-    // The stage order is read from the lesson so the rail and footer stay in sync.
-    const lessonStages = lesson.pages.map(
-      (page) => [page.id as LevelStage, page.label] as [LevelStage, string],
-    );
-    const stageOrder = lessonStages.map(([stage]) => stage);
-    const stageIndex = stageOrder.indexOf(activeStage);
-    const pageIndex = stageIndex === -1 ? 0 : stageIndex;
-    const onLastLessonPage = stageIndex === stageOrder.length - 1;
-    const completedStages = new Set<LevelStage>(
-      activeStage === "quiz" ? stageOrder : stageOrder.slice(0, Math.max(stageIndex, 0)),
-    );
-    const questionStates = Object.fromEntries(
+  if (mode === "level" && lesson && level && moduleName && flow.length > 0) {
+    const questionStates: Record<string, LevelQuestionState> = Object.fromEntries(
       questions.map((question) => {
-        let state: LevelQuestionState = activeStage === "quiz" ? "unanswered" : "locked";
-        if (question.id in session.outcomes) state = session.outcomes[question.id] ? "correct" : "incorrect";
-        else if (activeStage === "quiz" && question.id === session.question.id) state = "current";
-        return [question.id, state];
+        if (question.id in session.outcomes) {
+          return [question.id, session.outcomes[question.id] ? "correct" : "incorrect"] as const;
+        }
+        if (question.id === session.question.id) return [question.id, "current"] as const;
+        return [question.id, "locked"] as const;
       }),
     );
-    const canNavigateLessons = session.answeredCount === 0 && session.phase === "answering";
-    const allStages: LevelStage[] = [...stageOrder, "quiz"];
-    const reachedIndex = allStages.indexOf(reachedStage);
-    const lockedStages = new Set<LevelStage>(
-      allStages.filter((stage, index) => index > reachedIndex),
+    const reachedIndexForLock = flow.findIndex((step) => step.id === reachedStepId);
+    const lockedStepIds = new Set(
+      flow.filter((_, index) => index > reachedIndexForLock).map((step) => step.id),
+    );
+    const completedStepIds = new Set(
+      flow.filter((_, index) => index < activeIndex).map((step) => step.id),
     );
 
-    const openLessonStage = (stage: LevelStage) => {
-      setActiveStage(stage);
-      setReachedStage((current) =>
-        allStages.indexOf(stage) > allStages.indexOf(current) ? stage : current,
-      );
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const heading = document.querySelector<HTMLElement>("[data-lesson-heading]");
-        heading?.scrollIntoView({ block: "start" });
-        heading?.focus({ preventScroll: true });
-      }));
+    const selectStep = (stepId: string) => {
+      moveToStep(stepId);
+      const target = flow.find((step) => step.id === stepId);
+      const entersQuiz = target?.kind === "quiz" || target?.kind === "interview-quiz";
+      if (entersQuiz) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("phase", "questions");
+        window.history.replaceState(window.history.state, "", url);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const heading = document.querySelector<HTMLElement>("[data-lesson-heading]");
+          heading?.scrollIntoView({ block: "start" });
+          heading?.focus({ preventScroll: true });
+        }));
+      }
     };
 
-    const enterQuiz = () => {
-      setActiveStage("quiz");
-      setReachedStage("quiz");
-      const url = new URL(window.location.href);
-      url.searchParams.set("phase", "questions");
-      window.history.replaceState(window.history.state, "", url);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    // Clicking the live, still-in-progress question jumps the rail back to
+    // it instead of opening a redundant read-only overlay of itself.
+    const selectQuestion = (questionId: string) => {
+      if (questionId === session.question.id) {
+        const owningStep = stepForQuestion(flow, questionId);
+        if (owningStep) selectStep(owningStep.id);
+        return;
+      }
+      session.reviewQuestion(questionId);
     };
+
+    const nextStep = flow[activeIndex + 1];
+    const nextEntersQuiz = nextStep?.kind === "quiz" || nextStep?.kind === "interview-quiz";
 
     const lessonFooter = (
       <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--rule)] bg-[var(--desk)]/95 backdrop-blur-md">
@@ -208,18 +293,15 @@ export function SessionPlayer({
             <div className="h-[6px] min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--rule)]">
               <div
                 className="h-full rounded-full bg-[var(--navy)] transition-[width] duration-300"
-                style={{ width: `${((pageIndex + 1) / (stageOrder.length + 1)) * 100}%` }}
+                style={{ width: `${((activeIndex + 1) / Math.max(1, flow.length)) * 100}%` }}
               />
             </div>
           </div>
-          {stageIndex > 0 ? (
-            <Button variant="quiet" onClick={() => openLessonStage(stageOrder[stageIndex - 1])}>Back</Button>
-          ) : null}
           <Button
             className="w-[156px]"
-            onClick={() => (onLastLessonPage ? enterQuiz() : openLessonStage(stageOrder[stageIndex + 1]))}
+            onClick={() => nextStep && selectStep(nextStep.id)}
           >
-            {onLastLessonPage ? "Start quiz" : "Next page"}
+            {nextEntersQuiz ? "Start quiz" : "Next"}
             <ArrowRight />
           </Button>
         </div>
@@ -234,7 +316,7 @@ export function SessionPlayer({
             explanation={session.question.explanation}
             rebuttal={rebuttal}
             hint={hintFor(session.question)}
-            earned={session.xpEarned}
+            earned={session.lastXpGain}
             plan={plan}
           />
         ) : null}
@@ -262,38 +344,49 @@ export function SessionPlayer({
       </footer>
     );
 
+    const reviewedQuestion = session.reviewingId
+      ? questions.find((question) => question.id === session.reviewingId)
+      : undefined;
+
     return (
-      <LevelShell
-        crumbs={crumbs}
-        moduleName={moduleName}
-        level={level}
-        activeStage={activeStage}
-        lessonStages={lessonStages}
-        completedStages={completedStages}
-        lockedStages={lockedStages}
-        questionStates={questionStates}
-        canNavigateLessons={canNavigateLessons}
-        onSelectStage={(stage) => {
-          if (stage !== "quiz" && canNavigateLessons) {
-            openLessonStage(stage);
-          }
-        }}
-        feedbackOpen={activeStage === "quiz" && session.phase === "feedback"}
-        footer={activeStage === "quiz" ? quizFooter : lessonFooter}
-      >
-        {activeStage === "quiz" ? (
-          <div className={cx("mx-auto w-full", session.question.kind === "model" ? "max-w-[980px]" : "max-w-[760px]") }>
-            <motion.div key={session.question.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
-              <QuestionCard question={session.question} answer={session.answer} onChange={session.setAnswer} result={session.result} />
-              {session.phase === "answering" ? (
-                <HintAction key={session.question.id} hint={hintFor(session.question)} plan={plan} />
-              ) : null}
-            </motion.div>
-          </div>
-        ) : (
-          <LessonArticle lesson={lesson} pageIndex={pageIndex} />
-        )}
-      </LevelShell>
+      <>
+        <LevelShell
+          crumbs={crumbs}
+          moduleName={moduleName}
+          level={level}
+          flow={flow}
+          activeStepId={activeStepId}
+          lockedStepIds={lockedStepIds}
+          completedStepIds={completedStepIds}
+          questionStates={questionStates}
+          onSelectStep={selectStep}
+          onSelectQuestion={selectQuestion}
+          feedbackOpen={activeIsQuizKind && session.phase === "feedback"}
+          footer={activeIsQuizKind ? quizFooter : lessonFooter}
+        >
+          {activeIsQuizKind ? (
+            <div className={cx("mx-auto w-full", session.question.kind === "model" ? "max-w-[980px]" : "max-w-[760px]") }>
+              <motion.div key={session.question.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
+                <QuestionCard question={session.question} answer={session.answer} onChange={session.setAnswer} result={session.result} />
+                {session.phase === "answering" ? (
+                  <HintAction key={session.question.id} hint={hintFor(session.question)} plan={plan} />
+                ) : null}
+              </motion.div>
+            </div>
+          ) : activeStep?.kind === "read" || activeStep?.kind === "interview-read" ? (
+            <FlowStepArticle step={activeStep} annotation={annotation} />
+          ) : null}
+        </LevelShell>
+        {session.reviewingId ? (
+          <ReviewOverlay
+            question={reviewedQuestion}
+            answer={session.answers[session.reviewingId]}
+            result={session.results[session.reviewingId]}
+            plan={plan}
+            onClose={session.exitReview}
+          />
+        ) : null}
+      </>
     );
   }
 
@@ -371,7 +464,7 @@ export function SessionPlayer({
             explanation={session.question.explanation}
             rebuttal={rebuttal}
             hint={hintFor(session.question)}
-            earned={session.xpEarned}
+            earned={session.lastXpGain}
             plan={plan}
           />
         ) : null}

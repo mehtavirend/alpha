@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut } from "next-auth/react";
-import { Button, cx } from "@/components/ui/primitives";
+import { cx } from "@/components/ui/primitives";
+import { ProfileAvatar } from "@/components/shell/ProfileAvatar";
 
 /**
  * The three primary destinations mirror the product loop: learn the material,
@@ -78,13 +78,7 @@ function TopBar() {
         </nav>
 
         <div className="flex items-center gap-4">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => signOut({ callbackUrl: "/" })}
-          >
-            Sign out
-          </Button>
+          <ProfileAvatar />
         </div>
       </Container>
     </header>

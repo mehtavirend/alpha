@@ -47,6 +47,12 @@ export async function POST(request: Request) {
       result.sent ? { sent: true } : { sent: false, devUrl: result.devUrl },
     );
   } catch (error) {
+    // Any throw here is a real failure, either RESEND_API_KEY/AUTH_EMAIL_FROM
+    // configured asymmetrically or Resend rejecting the send, not the
+    // unconfigured-dev state (that path returns { sent: false, devUrl }
+    // without throwing). Surface it as a real error in every environment
+    // rather than quietly falling back to the dev link, which would mask a
+    // broken production-like config until it's actually deployed.
     console.error("[auth] Could not send sign-in link:", error);
     return NextResponse.json(
       { error: "Could not send the email. Try again in a moment." },

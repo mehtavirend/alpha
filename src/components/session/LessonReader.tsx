@@ -2,45 +2,101 @@
 
 import { useId, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import type { LessonBlock, LevelLesson, LessonDiagram, LessonPage, LessonTerm } from "@/content/lessons";
+import type { LessonBlock, LessonConceptSection, LessonDiagram, LessonPage, LessonTerm } from "@/content/lessons";
+import type { LevelFlowStep } from "@/content/levelFlow";
 import { cx } from "@/components/ui/primitives";
 import { annotateFirstTerms, type LessonTextToken } from "./lessonTerms";
 
-export function LessonArticle({ lesson, pageIndex }: { lesson: LevelLesson; pageIndex: number }) {
-  const page = lesson.pages[pageIndex];
-  const annotated = annotatePage(page);
+/**
+ * Jargon tokens for the whole flow, batched to match reading order rather
+ * than the module's authored concept order: a read step's blocks render in
+ * flow order (first-appearance-among-questions), and orphaned concepts
+ * appended to the interview-read step read last, right before the interview
+ * examples. Keyed by section object identity since sections carry no id of
+ * their own, only a term name that could collide across levels if reused as
+ * a string key.
+ */
+export interface FlowAnnotation {
+  conceptTokens: Map<LessonConceptSection, LessonTextToken[][]>;
+  exampleTokens: Array<{ question: LessonTextToken[]; response: LessonTextToken[] }>;
+}
+
+export function annotateFlow(
+  flow: LevelFlowStep[],
+  fundamentalsPage: LessonPage | undefined,
+  applicationsPage: LessonPage | undefined,
+): FlowAnnotation {
+  const readSections = flow
+    .filter((step): step is Extract<LevelFlowStep, { kind: "read" }> => step.kind === "read")
+    .map((step) => step.section);
+  const interviewStep = flow.find(
+    (step): step is Extract<LevelFlowStep, { kind: "interview-read" }> => step.kind === "interview-read",
+  );
+  const extraSections = interviewStep?.extraSections ?? [];
+  const conceptSections = [...readSections, ...extraSections];
+
+  const conceptBlocks = conceptSections.flatMap((section) => section.blocks.map((block) => block.text));
+  const conceptTokenList = annotateFirstTerms(conceptBlocks, fundamentalsPage?.terms ?? []);
+  let cursor = 0;
+  const conceptTokens = new Map<LessonConceptSection, LessonTextToken[][]>();
+  for (const section of conceptSections) {
+    conceptTokens.set(section, section.blocks.map(() => conceptTokenList[cursor++]));
+  }
+
+  const examples = applicationsPage?.examples ?? [];
+  const exampleBlocks = examples.flatMap((example) => [example.question, example.response]);
+  const exampleTokenList = annotateFirstTerms(exampleBlocks, applicationsPage?.terms ?? []);
+  let exampleCursor = 0;
+  const exampleTokens = examples.map(() => ({
+    question: exampleTokenList[exampleCursor++],
+    response: exampleTokenList[exampleCursor++],
+  }));
+
+  return { conceptTokens, exampleTokens };
+}
+
+/** Renders one flow step's read-only content: a concept's pre-read, or the Interview applications intro. */
+export function FlowStepArticle({
+  step,
+  annotation,
+}: {
+  step: Extract<LevelFlowStep, { kind: "read" | "interview-read" }>;
+  annotation: FlowAnnotation;
+}) {
+  if (step.kind === "read") {
+    return (
+      <ConceptArticle
+        name={step.concept.name}
+        blocks={step.section.blocks}
+        tokens={annotation.conceptTokens.get(step.section) ?? []}
+        diagram={step.diagram}
+      />
+    );
+  }
+
   return (
-    <motion.article key={page.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} className="mx-auto max-w-[840px] rounded-[18px] border border-[var(--rule)] bg-white px-6 py-8 shadow-[var(--shadow-sheet)] md:px-12 md:py-12">
+    <motion.article
+      key={step.id}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="mx-auto max-w-[840px] rounded-[18px] border border-[var(--rule)] bg-white px-6 py-8 shadow-[var(--shadow-sheet)] md:px-12 md:py-12"
+    >
       <header tabIndex={-1} data-lesson-heading className="scroll-mt-24 outline-none">
-        <h2 className="serif text-[30px] leading-[1.12] text-[var(--ink)] md:text-[38px]">{page.title}</h2>
+        <h2 className="serif text-[30px] leading-[1.12] text-[var(--ink)] md:text-[38px]">{step.page.title}</h2>
       </header>
 
-      {page.diagram ? <Diagram diagram={page.diagram} /> : null}
-
-      {page.conceptSections?.length ? (
-        <div className="mt-8 space-y-3">
-          {page.conceptSections.map((section, sectionIndex) => (
-            <ConceptCard
-              key={section.term.term}
-              name={section.term.term}
-              blocks={section.blocks}
-              tokens={annotated.sections[sectionIndex]}
-            />
-          ))}
-        </div>
-      ) : null}
-
-      {page.examples?.length ? (
+      {step.page.examples?.length ? (
         <div className="mt-8 space-y-6">
-          {page.examples.map((example, exampleIndex) => (
+          {step.page.examples.map((example, exampleIndex) => (
             <section key={example.id} className="rounded-[16px] border border-[var(--rule-2)] bg-white shadow-[0_12px_30px_rgba(16,23,32,0.045)]">
               <div className="rounded-t-[15px] bg-[var(--navy)] px-5 py-5 text-white md:px-8 md:py-7">
-                <RichText dark tokens={annotated.examples[exampleIndex].question} className="serif text-[23px] leading-[1.4] text-white" />
+                <RichText dark tokens={annotation.exampleTokens[exampleIndex]?.question ?? []} className="serif text-[23px] leading-[1.4] text-white" />
               </div>
               <div className="px-5 py-6 md:px-8 md:py-7">
                 <RichText
                   lead="Sample Response:"
-                  tokens={annotated.examples[exampleIndex].response}
+                  tokens={annotation.exampleTokens[exampleIndex]?.response ?? []}
                   className="text-[16px] leading-[1.78] text-[var(--ink)]"
                 />
               </div>
@@ -48,6 +104,78 @@ export function LessonArticle({ lesson, pageIndex }: { lesson: LevelLesson; page
           ))}
         </div>
       ) : null}
+
+      {step.extraSections.length ? (
+        <div className="mt-8 space-y-3">
+          {step.extraSections.map((section) => (
+            <ConceptCard
+              key={section.term.term}
+              name={section.term.term}
+              blocks={section.blocks}
+              tokens={annotation.conceptTokens.get(section) ?? []}
+            />
+          ))}
+        </div>
+      ) : null}
+    </motion.article>
+  );
+}
+
+/**
+ * A concept as its own dedicated step, not one of several stacked on a page:
+ * every block renders open, no accordion toggle, since the whole point of a
+ * dedicated step is that the student reads all five blocks before the
+ * question that immediately follows.
+ */
+function ConceptArticle({
+  name,
+  blocks,
+  tokens,
+  diagram,
+}: {
+  name: string;
+  blocks: LessonBlock[];
+  tokens: LessonTextToken[][];
+  diagram?: LessonDiagram;
+}) {
+  return (
+    <motion.article
+      key={name}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="mx-auto max-w-[840px] rounded-[18px] border border-[var(--rule)] bg-white px-6 py-8 shadow-[var(--shadow-sheet)] md:px-12 md:py-12"
+    >
+      <header tabIndex={-1} data-lesson-heading className="scroll-mt-24 outline-none">
+        <h2 className="serif text-[30px] leading-[1.12] text-[var(--ink)] md:text-[38px]">{name}</h2>
+      </header>
+      {diagram ? <Diagram diagram={diagram} /> : null}
+      <div className="mt-8 space-y-5">
+        {blocks.map((block, index) => {
+          const worked = block.label === "Worked example";
+          return (
+            <div
+              key={block.label}
+              className={worked ? "rounded-[10px] border border-[var(--rule-2)] bg-[var(--sheet-2)] px-4 py-4 md:px-5" : undefined}
+            >
+              {worked ? (
+                <p className="label">{block.label}</p>
+              ) : (
+                <h4 className="serif inline-block border-b border-[var(--rule-2)] pb-1 text-[17px] leading-none text-[var(--ink)]">
+                  {block.label}
+                </h4>
+              )}
+              <RichText
+                tokens={tokens[index] ?? []}
+                className={cx(
+                  "max-w-[680px] text-[15.5px] leading-[1.72] text-[var(--ink)]",
+                  worked ? "mt-1.5" : "mt-3",
+                )}
+              />
+            </div>
+          );
+        })}
+      </div>
     </motion.article>
   );
 }
@@ -234,20 +362,6 @@ function Arrow({ direction, className }: { direction: "down" | "right"; classNam
       />
     </svg>
   );
-}
-
-function annotatePage(page: LessonPage) {
-  const sections = page.conceptSections ?? [];
-  const examples = page.examples ?? [];
-  const blocks = [
-    ...sections.flatMap((section) => section.blocks.map((block) => block.text)),
-    ...examples.flatMap((example) => [example.question, example.response]),
-  ];
-  const tokens = annotateFirstTerms(blocks, page.terms);
-  let cursor = 0;
-  const annotatedSections = sections.map((section) => section.blocks.map(() => tokens[cursor++]));
-  const annotatedExamples = examples.map(() => ({ question: tokens[cursor++], response: tokens[cursor++] }));
-  return { sections: annotatedSections, examples: annotatedExamples };
 }
 
 function RichText({

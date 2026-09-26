@@ -22,9 +22,17 @@ interface SessionInternal {
   result?: GradeResult;
   /** questionId -> outcome from its single level or review attempt. */
   outcomes: Record<string, boolean>;
+  /** questionId -> the answer submitted for it, archived for read-only review. */
+  answers: Record<string, AnswerValue>;
+  /** questionId -> the grade it received, archived for read-only review. */
+  results: Record<string, GradeResult>;
   combo: number;
   bestCombo: number;
   xpEarned: number;
+  /** XP just banked by the most recent submit, for the feedback sheet. */
+  lastXpGain: number;
+  /** questionId currently being reviewed read-only, independent of live progress. */
+  reviewingId: string | null;
 }
 
 interface SessionPersistence {
@@ -46,15 +54,24 @@ export interface SessionApi {
   combo: number;
   bestCombo: number;
   xpEarned: number;
+  /** XP just banked by the most recent submit, for the feedback sheet. */
+  lastXpGain: number;
   /** First-try accuracy over the unique questions answered so far. */
   accuracy: number;
   answeredCount: number;
   canSubmit: boolean;
   /** Outcome per question id, for the session roster and permanent score. */
   outcomes: Record<string, boolean>;
+  /** Archived answers/results per question id, for read-only review. */
+  answers: Record<string, AnswerValue>;
+  results: Record<string, GradeResult>;
+  /** questionId currently being reviewed read-only, or null when not reviewing. */
+  reviewingId: string | null;
   setAnswer: (answer: AnswerValue) => void;
   submit: () => void;
   advance: () => void;
+  reviewQuestion: (questionId: string) => void;
+  exitReview: () => void;
 }
 
 /**
@@ -82,9 +99,13 @@ export function useSession(
     phase: "answering",
     answer: emptyAnswer(questions[0]),
     outcomes: {},
+    answers: {},
+    results: {},
     combo: 0,
     bestCombo: 0,
     xpEarned: 0,
+    lastXpGain: 0,
+    reviewingId: null,
   }));
 
   const question = questions[Math.min(state.index, questions.length - 1)];
@@ -94,7 +115,7 @@ export function useSession(
     restored.current = true;
     if (!isResumableDraft(persistence.draft, questions.map((item) => item.id))) return;
     skipNextPersist.current = true;
-    setState(sessionStateFromDraft(persistence.draft));
+    setState({ ...sessionStateFromDraft(persistence.draft), reviewingId: null });
   }, [persistence?.draft, persistence?.ready, questions]);
 
   useEffect(() => {
@@ -113,8 +134,17 @@ export function useSession(
     }
     saveSessionDraft(persistence.key, {
       questionIds: questions.map((item) => item.id),
-      ...state,
+      index: state.index,
       phase,
+      answer: state.answer,
+      result: state.result,
+      outcomes: state.outcomes,
+      answers: state.answers,
+      results: state.results,
+      combo: state.combo,
+      bestCombo: state.bestCombo,
+      xpEarned: state.xpEarned,
+      lastXpGain: state.lastXpGain,
       updatedAt: Date.now(),
     });
   }, [clearSessionDraft, persistence?.key, persistence?.ready, questions, saveSessionDraft, state]);
@@ -145,7 +175,10 @@ export function useSession(
         combo,
         bestCombo: Math.max(s.bestCombo, combo),
         xpEarned: s.xpEarned + xpGain,
+        lastXpGain: xpGain,
         outcomes: { ...s.outcomes, [current.id]: result.correct },
+        answers: { ...s.answers, [current.id]: s.answer },
+        results: { ...s.results, [current.id]: result },
       };
     });
   }, [levelId, questions, recordAnswer, source, sourceQuestionIds]);
@@ -168,6 +201,21 @@ export function useSession(
     });
   }, [questions]);
 
+  /**
+   * Reviewing is purely "what's currently displayed" — it never touches
+   * index/phase/outcomes/combo/xpEarned, so it can't interfere with live
+   * grading or the one-pass rule.
+   */
+  const reviewQuestion = useCallback((questionId: string) => {
+    setState((s) => (s.outcomes[questionId] !== undefined || questions[s.index]?.id === questionId
+      ? { ...s, reviewingId: questionId }
+      : s));
+  }, [questions]);
+
+  const exitReview = useCallback(() => {
+    setState((s) => (s.reviewingId === null ? s : { ...s, reviewingId: null }));
+  }, []);
+
   const answeredCount = Object.keys(state.outcomes).length;
   const correctCount = Object.values(state.outcomes).filter(Boolean).length;
 
@@ -188,12 +236,18 @@ export function useSession(
     combo: state.combo,
     bestCombo: state.bestCombo,
     xpEarned: state.xpEarned,
+    lastXpGain: state.lastXpGain,
     accuracy,
     answeredCount,
     canSubmit,
     outcomes: state.outcomes,
+    answers: state.answers,
+    results: state.results,
+    reviewingId: state.reviewingId,
     setAnswer,
     submit,
     advance,
+    reviewQuestion,
+    exitReview,
   };
 }

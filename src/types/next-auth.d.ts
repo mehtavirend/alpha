@@ -6,6 +6,8 @@ declare module "next-auth" {
     user: {
       /** Which modules this account can open. */
       plan: Plan;
+      /** Whether this account has set a password (src/lib/accounts.ts). */
+      hasPassword: boolean;
     } & DefaultSession["user"];
   }
 }
@@ -13,5 +15,6 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     plan?: Plan;
+    hasPassword?: boolean;
   }
 }

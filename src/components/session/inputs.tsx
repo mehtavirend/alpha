@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type {
   ChoiceQuestion,
+  Difficulty,
   ImpactQuestion,
   ModelLine,
   ModelQuestion,
@@ -10,9 +11,11 @@ import type {
   NumericQuestion,
   OrderQuestion,
 } from "@/content/types";
+import { DIFFICULTY_WEIGHT } from "@/content/types";
 import type { AnswerValue, GradeResult } from "@/lib/grade";
 import { seededShuffle } from "@/lib/shuffle";
-import { cx } from "@/components/ui/primitives";
+import { bonus, cx } from "@/components/ui/primitives";
+import { BONUS_PER_XP, XP_PER_CORRECT } from "@/store/progress";
 
 export interface InputProps<Q, A extends AnswerValue> {
   question: Q;
@@ -52,6 +55,29 @@ function badge(state: RowState): string {
     state === "picked" && "border-[var(--input)] bg-[var(--input)] text-white",
     state === "correct" && "border-[var(--linked)] bg-[var(--linked)] text-white",
     state === "wrong" && "border-[var(--flag)] bg-[var(--flag)] text-white",
+  );
+}
+
+function earnedDollars(difficulty: Difficulty): number {
+  return Math.round(XP_PER_CORRECT * DIFFICULTY_WEIGHT[difficulty]) * BONUS_PER_XP;
+}
+
+/**
+ * A one-shot reward moment next to a correct answer. Purely decorative: the
+ * real numbers live in the graded row and the feedback sheet, so this is
+ * aria-hidden and never intercepts a click.
+ */
+function EarnedPopup({ amount, className }: { amount: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "animate-earn-pop mono pointer-events-none absolute z-10 rounded-full border border-[var(--brass-line)] bg-[var(--brass-soft)] px-2.5 py-1 text-[13px] font-semibold text-[var(--brass)] shadow-sm",
+        className,
+      )}
+    >
+      +{bonus(amount)}
+    </span>
   );
 }
 
@@ -96,6 +122,12 @@ export function ChoiceInput({
               {option.text}
             </span>
             {submitted && isAnswer ? <Tick tone="accent" /> : null}
+            {submitted && picked && isAnswer ? (
+              <EarnedPopup
+                amount={earnedDollars(question.difficulty)}
+                className="right-3 top-1/2 -translate-y-1/2"
+              />
+            ) : null}
           </button>
         );
       })}
@@ -113,6 +145,12 @@ export function MultiInput({
 }: InputProps<MultiQuestion, Extract<AnswerValue, { kind: "multi" }>>) {
   const submitted = Boolean(result);
   const picked = new Set(answer.optionIds);
+  // All-or-nothing grading: on a correct answer every picked row is also an
+  // answer row, so the popup only goes on the first one to avoid stacking.
+  const firstCorrectId =
+    submitted && result?.correct
+      ? question.options.find((o) => picked.has(o.id))?.id
+      : undefined;
 
   const toggle = (id: string) => {
     const next = new Set(picked);
@@ -154,6 +192,12 @@ export function MultiInput({
             >
               {option.text}
             </span>
+            {option.id === firstCorrectId ? (
+              <EarnedPopup
+                amount={earnedDollars(question.difficulty)}
+                className="right-3 top-1/2 -translate-y-1/2"
+              />
+            ) : null}
           </button>
         );
       })}
@@ -174,7 +218,10 @@ export function NumericInput({
   const dollars = Boolean(question.unit?.startsWith("$"));
 
   return (
-    <div className="max-w-[420px]">
+    <div className="relative max-w-[420px]">
+      {submitted && correct ? (
+        <EarnedPopup amount={earnedDollars(question.difficulty)} className="-top-2 right-0" />
+      ) : null}
       <div
         className={cx(
           "flex items-baseline gap-2.5 border-b-2 pb-3 transition-colors",
@@ -254,7 +301,10 @@ export function OrderInput({
   };
 
   return (
-    <div>
+    <div className="relative">
+      {submitted && result?.correct ? (
+        <EarnedPopup amount={earnedDollars(question.difficulty)} className="right-0 top-0" />
+      ) : null}
       <div className="mono mb-3 text-[11px] text-[var(--ink-3)]">
         Your sequence
       </div>
@@ -344,9 +394,28 @@ export function OrderInput({
 /* ------------------------------------------------------------------ impact */
 
 type Direction = -1 | 0 | 1 | null;
+type ResponseMode = "value" | "direction" | "delta";
+
+/**
+ * Inverse of `push()`'s composition below. Used to seed direction/magnitude
+ * state from an already-submitted answer, so a question restored for
+ * read-only review (rather than answered live) renders what was actually
+ * picked instead of a blank slate.
+ */
+function decomposeLine(
+  value: number | null,
+  mode: ResponseMode,
+): { dir: Direction; mag: number | null } {
+  if (value === null) return { dir: null, mag: null };
+  if (mode === "value") return { dir: null, mag: value };
+  if (mode === "direction") return { dir: value as Direction, mag: null };
+  if (value === 0) return { dir: 0, mag: null };
+  return { dir: value > 0 ? 1 : -1, mag: Math.abs(value) };
+}
 
 export function ImpactInput({
   question,
+  answer,
   onChange,
   result,
 }: InputProps<ImpactQuestion, Extract<AnswerValue, { kind: "impact" }>>) {
@@ -355,30 +424,34 @@ export function ImpactInput({
 
   /*
    * Direction and magnitude are tracked separately rather than being derived
-   * from the signed answer. Deriving them breaks the moment a student picks a
-   * direction before typing a number: the signed value would be -0, which reads
-   * back as "no change" and disables the field they were about to type into.
+   * from the signed answer. Deriving them reactively breaks the moment a
+   * student picks a direction before typing a number: the signed value would
+   * be -0, which reads back as "no change" and disables the field they were
+   * about to type into. So this seeds initial state from `answer` (needed for
+   * a read-only review render, where `answer` arrives already-submitted, and
+   * harmless for a fresh live answer, which arrives blank) but resets only on
+   * a genuine question change, never as `answer` itself changes turn by turn.
    */
-  const blankDirs = useMemo(
-    () => Object.fromEntries(question.lines.map((l) => [l.id, null])) as Record<string, Direction>,
-    [question.lines],
-  );
-  const blankMags = useMemo(
-    () =>
-      Object.fromEntries(question.lines.map((l) => [l.id, null])) as Record<
-        string,
-        number | null
-      >,
-    [question.lines],
-  );
+  const seedFromAnswer = () => ({
+    dirs: Object.fromEntries(
+      question.lines.map((l) => [l.id, decomposeLine(answer.lines[l.id] ?? null, mode).dir]),
+    ) as Record<string, Direction>,
+    mags: Object.fromEntries(
+      question.lines.map((l) => [l.id, decomposeLine(answer.lines[l.id] ?? null, mode).mag]),
+    ) as Record<string, number | null>,
+  });
 
-  const [dirs, setDirs] = useState<Record<string, Direction>>(blankDirs);
-  const [mags, setMags] = useState<Record<string, number | null>>(blankMags);
+  const [dirs, setDirs] = useState<Record<string, Direction>>(() => seedFromAnswer().dirs);
+  const [mags, setMags] = useState<Record<string, number | null>>(() => seedFromAnswer().mags);
 
   useEffect(() => {
-    setDirs(blankDirs);
-    setMags(blankMags);
-  }, [question.id, blankDirs, blankMags]);
+    const seeded = seedFromAnswer();
+    setDirs(seeded.dirs);
+    setMags(seeded.mags);
+    // Intentionally only reacts to the question changing, not to `answer`
+    // itself, per the note above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question.id]);
 
   const push = (nextDirs: Record<string, Direction>, nextMags: Record<string, number | null>) => {
     const lines: Record<string, number | null> = {};
@@ -416,7 +489,10 @@ export function ImpactInput({
   };
 
   return (
-    <div className="border-t border-[var(--rule)]">
+    <div className="relative border-t border-[var(--rule)]">
+      {submitted && result?.correct ? (
+        <EarnedPopup amount={earnedDollars(question.difficulty)} className="-top-3 right-2" />
+      ) : null}
       {question.lines.map((line) => {
         return (
           <WorkbookLine
@@ -439,6 +515,7 @@ export function ImpactInput({
 
 export function ModelInput({
   question,
+  answer,
   onChange,
   result,
 }: InputProps<ModelQuestion, Extract<AnswerValue, { kind: "model" }>>) {
@@ -447,21 +524,27 @@ export function ModelInput({
     () => question.sections.flatMap((section) => section.lines),
     [question.sections],
   );
-  const blankDirs = useMemo(
-    () => Object.fromEntries(lines.map((line) => [line.id, null])) as Record<string, Direction>,
-    [lines],
-  );
-  const blankMags = useMemo(
-    () => Object.fromEntries(lines.map((line) => [line.id, null])) as Record<string, number | null>,
-    [lines],
-  );
-  const [dirs, setDirs] = useState<Record<string, Direction>>(blankDirs);
-  const [mags, setMags] = useState<Record<string, number | null>>(blankMags);
+  // See the identical comment in ImpactInput: seeds from `answer` on mount
+  // and on a genuine question change only, never reactively as `answer`
+  // itself changes turn by turn (that would fight live edits).
+  const seedFromAnswer = () => ({
+    dirs: Object.fromEntries(
+      lines.map((line) => [line.id, decomposeLine(answer.lines[line.id] ?? null, line.response).dir]),
+    ) as Record<string, Direction>,
+    mags: Object.fromEntries(
+      lines.map((line) => [line.id, decomposeLine(answer.lines[line.id] ?? null, line.response).mag]),
+    ) as Record<string, number | null>,
+  });
+
+  const [dirs, setDirs] = useState<Record<string, Direction>>(() => seedFromAnswer().dirs);
+  const [mags, setMags] = useState<Record<string, number | null>>(() => seedFromAnswer().mags);
 
   useEffect(() => {
-    setDirs(blankDirs);
-    setMags(blankMags);
-  }, [question.id, blankDirs, blankMags]);
+    const seeded = seedFromAnswer();
+    setDirs(seeded.dirs);
+    setMags(seeded.mags);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question.id]);
 
   const push = (nextDirs: Record<string, Direction>, nextMags: Record<string, number | null>) => {
     const values: Record<string, number | null> = {};
@@ -492,7 +575,15 @@ export function ModelInput({
   };
 
   return (
-    <div className={cx("grid gap-4", question.sections.length >= 3 && "xl:grid-cols-3")}>
+    <div
+      className={cx(
+        "relative grid gap-4",
+        question.sections.length >= 3 && "xl:grid-cols-3",
+      )}
+    >
+      {submitted && result?.correct ? (
+        <EarnedPopup amount={earnedDollars(question.difficulty)} className="-top-3 right-0" />
+      ) : null}
       {question.sections.map((section) => (
         <section
           key={section.id}

@@ -10,9 +10,17 @@ export interface SessionDraft {
   answer: AnswerValue;
   result?: GradeResult;
   outcomes: Record<string, boolean>;
+  /**
+   * Archived per-question answers/results, for read-only review after
+   * resume. Optional because a draft saved before this field existed won't
+   * have it on disk; `sessionStateFromDraft` fills in a default.
+   */
+  answers?: Record<string, AnswerValue>;
+  results?: Record<string, GradeResult>;
   combo: number;
   bestCombo: number;
   xpEarned: number;
+  lastXpGain?: number;
   updatedAt: number;
 }
 
@@ -22,9 +30,12 @@ export interface RestoredSessionState {
   answer: AnswerValue;
   result?: GradeResult;
   outcomes: Record<string, boolean>;
+  answers: Record<string, AnswerValue>;
+  results: Record<string, GradeResult>;
   combo: number;
   bestCombo: number;
   xpEarned: number;
+  lastXpGain: number;
 }
 
 export function draftKey(levelId: string): string {
@@ -51,8 +62,13 @@ export function sessionStateFromDraft(draft: SessionDraft): RestoredSessionState
     answer: draft.answer,
     result: draft.result,
     outcomes: draft.outcomes,
+    // Older saved drafts predate these fields; default them rather than
+    // carrying `undefined` into state that now types them as required.
+    answers: draft.answers ?? {},
+    results: draft.results ?? {},
     combo: draft.combo,
     bestCombo: draft.bestCombo,
     xpEarned: draft.xpEarned,
+    lastXpGain: draft.lastXpGain ?? 0,
   };
 }

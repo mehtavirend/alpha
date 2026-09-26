@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { Button, Label, cx } from "@/components/ui/primitives";
 
 type Phase = "idle" | "sending" | "sent";
+type Method = "link" | "password";
 
 export function SignInForm({
   googleEnabled,
@@ -13,12 +14,13 @@ export function SignInForm({
   googleEnabled: boolean;
   callbackUrl: string;
 }) {
+  const [method, setMethod] = useState<Method>("link");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [devUrl, setDevUrl] = useState<string | null>(null);
 
-  const submit = async (event: React.FormEvent) => {
+  const submitLink = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
     setPhase("sending");
@@ -37,13 +39,41 @@ export function SignInForm({
         return;
       }
 
-      setDevUrl(data.devUrl ?? null);
+      // No real delivery happened (unconfigured, or configured but failing
+      // outside production): go straight to the link instead of making the
+      // student click it themselves.
+      if (data.devUrl) {
+        window.location.assign(data.devUrl);
+        return;
+      }
+
       setPhase("sent");
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
       setPhase("idle");
     }
   };
+
+  const submitPassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setPhase("sending");
+
+    try {
+      const result = await signIn("password", { email, password, redirect: false, callbackUrl });
+      if (!result || result.error) {
+        setError("Incorrect email or password.");
+        setPhase("idle");
+        return;
+      }
+      window.location.assign(result.url ?? callbackUrl);
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
+      setPhase("idle");
+    }
+  };
+
+  const submit = method === "link" ? submitLink : submitPassword;
 
   if (phase === "sent") {
     return (
@@ -57,31 +87,9 @@ export function SignInForm({
           arrived in a minute, check spam.
         </p>
 
-        {devUrl ? (
-          <div className="mt-6 rounded-[var(--radius-sm)] border border-[var(--brass-line)] bg-[var(--brass-soft)] px-4 py-3.5">
-            <p className="mono text-[11px] text-[var(--brass)]">
-              Email not configured
-            </p>
-            <p className="mt-2 text-[13.5px] leading-[1.6] text-[var(--ink-2)]">
-              No message was sent. Set <span className="mono">RESEND_API_KEY</span> and{" "}
-              <span className="mono">AUTH_EMAIL_FROM</span> to send for real. For now, use
-              this link:
-            </p>
-            <a
-              href={devUrl}
-              className="mono mt-2.5 block break-all text-[12px] text-[var(--input)] underline underline-offset-2"
-            >
-              {devUrl}
-            </a>
-          </div>
-        ) : null}
-
         <button
           type="button"
-          onClick={() => {
-            setPhase("idle");
-            setDevUrl(null);
-          }}
+          onClick={() => setPhase("idle")}
           className="mono mt-7 cursor-pointer text-[11.5px] text-[var(--ink-3)] underline underline-offset-4 transition-colors hover:text-[var(--ink)]"
         >
           Use a different address
@@ -137,6 +145,31 @@ export function SignInForm({
           )}
         />
 
+        {method === "password" ? (
+          <>
+            <label htmlFor="password" className="label mt-4 block">
+              Password
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "email-error" : undefined}
+              className={cx(
+                "mt-2 h-12 w-full rounded-[var(--radius-sm)] border bg-[var(--sheet)] px-4 text-[15px] text-[var(--input)] outline-none transition-colors",
+                error
+                  ? "border-[var(--flag)]"
+                  : "border-[var(--rule-2)] focus:border-[var(--input)]",
+              )}
+            />
+          </>
+        ) : null}
+
         {error ? (
           <p
             id="email-error"
@@ -151,15 +184,38 @@ export function SignInForm({
           type="submit"
           size="lg"
           className="mt-4 w-full"
-          disabled={phase === "sending" || email.length === 0}
+          disabled={
+            phase === "sending" ||
+            email.length === 0 ||
+            (method === "password" && password.length === 0)
+          }
         >
-          {phase === "sending" ? "Sending…" : "Send confirmation link"}
+          {method === "link"
+            ? phase === "sending"
+              ? "Sending…"
+              : "Send confirmation link"
+            : phase === "sending"
+              ? "Signing in…"
+              : "Sign in"}
         </Button>
       </form>
 
+      <button
+        type="button"
+        onClick={() => {
+          setMethod(method === "link" ? "password" : "link");
+          setError(null);
+        }}
+        className="mono mt-4 cursor-pointer text-[11.5px] text-[var(--ink-3)] underline underline-offset-4 transition-colors hover:text-[var(--ink)]"
+      >
+        {method === "link" ? "Use a password instead" : "Use an email link instead"}
+      </button>
+
       <p className="mt-6 text-[12.5px] leading-[1.65] text-[var(--ink-3)]">
-        No password. We email a link that signs you in and confirms the address. By
-        continuing you agree to the{" "}
+        {method === "link"
+          ? "No password needed. We email a link that signs you in and confirms the address."
+          : "Only works once a password has been set from Settings after signing in."}{" "}
+        By continuing you agree to the{" "}
         <a href="/terms" className="underline underline-offset-2 hover:text-[var(--ink)]">
           Terms
         </a>{" "}

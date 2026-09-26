@@ -7,6 +7,7 @@ import { cx } from "@/lib/cx";
 import { PricingNav } from "@/components/pricing/PricingNav";
 import { AppShell, Container } from "@/components/shell/AppShell";
 import { ReviewPlanAction } from "@/components/pricing/ReviewPlanAction";
+import { UpgradeAction } from "@/components/pricing/UpgradeAction";
 import { cookies } from "next/headers";
 import {
   REVIEW_ACCESS_COOKIE,
@@ -20,7 +21,11 @@ export const metadata = {
     "Accounting is free on every account. Pro unlocks valuation, DCF, M&A, LBO and restructuring at $20 a month billed annually, or $35 a month.",
 };
 
-export default async function PricingPage() {
+export default async function PricingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tier?: string }>;
+}) {
   const session = await auth();
   const cookieStore = await cookies();
   const plan = resolveEffectivePlan(
@@ -30,6 +35,12 @@ export default async function PricingPage() {
   );
   const signedIn = Boolean(session?.user);
   const paidModules = MODULES.filter((m) => m.id !== "accounting");
+  const { tier: requestedTierRaw } = await searchParams;
+  // Set after a signed-out visitor picks a paid tier and is sent to sign in
+  // first: carries the choice back so checkout can continue without a second
+  // click. Anything else is ignored rather than trusted.
+  const requestedTier =
+    requestedTierRaw === "annual" || requestedTierRaw === "monthly" ? requestedTierRaw : null;
 
   const body = (
       <div className="mx-auto max-w-[1080px]">
@@ -126,25 +137,33 @@ export default async function PricingPage() {
 
                 <div className="mt-6">
                   {signedIn ? (
-                    <ReviewPlanAction
-                      label={tier.id === "free" ? "Continue with this plan" : tier.cta}
-                      featured={featured}
-                    />
+                    tier.id === "free" ? (
+                      <ReviewPlanAction label="Continue with this plan" featured={featured} />
+                    ) : (
+                      <UpgradeAction
+                        tier={tier.id}
+                        label={tier.cta}
+                        featured={featured}
+                        autoStart={requestedTier === tier.id}
+                      />
+                    )
                   ) : tier.id === "free" ? (
-                    <Link href={signedIn ? "/learn" : "/signin"}>
+                    <Link href="/signin">
                       <Button variant="outline" className="w-full">
-                        {signedIn ? "You are on Free" : tier.cta}
+                        {tier.cta}
                       </Button>
                     </Link>
                   ) : (
-                    <a href={`mailto:hello@alpha.app?subject=${encodeURIComponent(`Pro access, ${tier.name.toLowerCase()} plan`)}`}>
+                    <Link
+                      href={`/signin?callbackUrl=${encodeURIComponent(`/pricing?tier=${tier.id}`)}`}
+                    >
                       <Button
                         variant={featured ? "inverse" : "outline"}
                         className="w-full"
                       >
                         {tier.cta}
                       </Button>
-                    </a>
+                    </Link>
                   )}
                 </div>
 

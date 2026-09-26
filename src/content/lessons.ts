@@ -272,7 +272,7 @@ function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function conceptsForLevel(level: Level, mod: Module): Concept[] {
+export function conceptsForLevel(level: Level, mod: Module): Concept[] {
   const ids = new Set(level.questions.flatMap((question) => question.concepts));
   return mod.concepts.filter((concept) => ids.has(concept.id));
 }

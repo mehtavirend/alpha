@@ -257,6 +257,17 @@ input[type="number"] {
   to { transform: scaleX(1); opacity: 1; }
 }
 
+.animate-earn-pop {
+  animation: alpha-earn-pop 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes alpha-earn-pop {
+  0% { opacity: 0; transform: translateY(6px) scale(0.85); }
+  12% { opacity: 1; transform: translateY(-2px) scale(1.05); }
+  22% { transform: translateY(-4px) scale(1); }
+  70% { opacity: 1; transform: translateY(-10px) scale(1); }
+  100% { opacity: 0; transform: translateY(-24px) scale(1); }
+}
+
 /*
  * Scroll reveal. The element is hidden by the class alone, so anything that
  * never receives `data-shown` (JS disabled, observer unsupported) must not be
@@ -289,6 +300,7 @@ input[type="number"] {
   .animate-band,
   .animate-draw path,
   .animate-correct-sweep,
+  .animate-earn-pop,
   .reveal[data-shown="true"],
   .caret {
     animation: none;
