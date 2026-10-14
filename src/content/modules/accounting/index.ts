@@ -159,7 +159,7 @@ const accountingDraft: Module = {
           prompt: "Why do companies need three financial statements instead of one?",
           options: [
             { id: "a", text: "To hide accounting complexity" },
-            { id: "b", text: "To compute book value" },
+            { id: "b", text: "To show the same information three different ways", rebuttal: "Each statement answers a different question. They are linked, not duplicates." },
             { id: "c", text: "To reconcile profit with cash flow" },
             { id: "d", text: "To report dividends separately" },
           ],
@@ -299,12 +299,12 @@ const accountingDraft: Module = {
           options: [
             { id: "a", text: "Income Tax Expense", rebuttal: "Most of it is paid in cash; only the deferred portion is non-cash." },
             { id: "b", text: "Depreciation Expense" },
-            { id: "c", text: "Inventory Write-Off" },
+            { id: "c", text: "Wages Expense", rebuttal: "Wages are paid to employees in cash, so the expense is backed by a cash outflow." },
             { id: "d", text: "Interest Expense" },
           ],
           answerId: "b",
           explanation:
-            "Depreciation allocates the cost of PP&E over time and never uses cash. Write-offs can represent losses of cash value, but depreciation is 100% non-cash.",
+            "Depreciation allocates the cost of PP&E over time and never uses cash. Wages, interest, and most income tax are settled in cash, but depreciation is 100% non-cash.",
         },
         {
           id: "acc-2-q3",
@@ -327,7 +327,7 @@ const accountingDraft: Module = {
           kind: "choice",
           concepts: ["acc-balance-sheet"],
           difficulty: "fundamentals",
-          prompt: "Which account is contra-to-asset?",
+          prompt: "Which is a contra-asset account?",
           options: [
             { id: "a", text: "Retained Earnings" },
             { id: "b", text: "Inventory" },
@@ -424,7 +424,7 @@ const accountingDraft: Module = {
           kind: "impact",
           concepts: ["acc-working-capital", "acc-income-statement", "acc-balance-sheet"],
           difficulty: "interview",
-          context: "A company records a $5 bad-debt expense against an old receivable. Ignore taxes.",
+          context: "A company increases its allowance for doubtful accounts by $5, recording bad-debt expense. Ignore taxes.",
           prompt: "Complete the immediate effects.",
           unit: "$",
           lines: [
@@ -433,7 +433,7 @@ const accountingDraft: Module = {
             { id: "ni", label: "Net income", answer: -5 },
           ],
           explanation:
-            "The write-off reduces net receivables and net income by $5. Cash does not move because the sale and failed collection happened in different periods.",
+            "The $5 bad-debt expense reduces net income. The allowance is a contra-asset, so net receivables fall $5. No cash changes hands: on the cash flow statement, the lower net income is offset by the $5 decline in net receivables.",
         },
       ],
     },
@@ -698,7 +698,7 @@ const accountingDraft: Module = {
           ],
           answerId: "b",
           explanation:
-            "A write-down permanently reduces an asset's value due to overstatement or impairment. It reduces net income.",
+            "A write-down reduces an asset's carrying value when it is overstated or impaired. It reduces net income.",
         },
         {
           id: "acc-4-q6",
@@ -894,7 +894,7 @@ const accountingDraft: Module = {
           concepts: ["acc-linkages", "acc-cash-flow"],
           difficulty: "advanced",
           prompt:
-            "A company sells equipment for $120 that had a $100 book value. What is the impact?",
+            "A company sells equipment for $120 that had a $100 book value. Ignoring taxes, what is the impact?",
           options: [
             { id: "a", text: "Gain of $20 on IS; Cash ↑ $20", rebuttal: "The full $120 of proceeds hits cash. The $20 is only the accounting gain." },
             { id: "b", text: "Loss of $20 on IS; Cash ↓ $120" },
@@ -1027,14 +1027,14 @@ const accountingDraft: Module = {
           context: "Tax rate is 40%.",
           prompt: "When Deferred Revenue decreases by $10, what occurs?",
           options: [
-            { id: "a", text: "Revenue ↑ $10, NI ↑ $6, Cash ↓ $10" },
+            { id: "a", text: "Revenue ↑ $10, NI ↑ $6, Cash ↓ $4" },
             { id: "b", text: "Revenue ↓ $10, NI ↓ $6, Cash ↑ $10" },
             { id: "c", text: "No IS impact", rebuttal: "The whole point of the unwind is that revenue is finally recognized." },
             { id: "d", text: "Cash ↑ $10, RE ↑ $10" },
           ],
           answerId: "a",
           explanation:
-            "Deferred Revenue decreasing means recognizing previously collected cash as revenue now (delivering the service). Income Statement: Revenue ↑$10 → NI ↑$6 (after 40% tax). No new cash flow, as cash was collected earlier. Balance Sheet: Deferred Revenue ↓$10, Retained Earnings ↑$6.",
+            "Deferred Revenue decreasing means recognizing previously collected cash as revenue now (delivering the service). Income Statement: Revenue ↑$10 → NI ↑$6 (after 40% tax). Cash Flow: NI +$6, less the $10 decrease in Deferred Revenue → Cash ↓$4, the tax paid on revenue whose cash was collected earlier. Balance Sheet: Cash ↓$4, Deferred Revenue ↓$10, Retained Earnings ↑$6, so −4 = −10 + 6.",
         },
         {
           id: "acc-6-q5",
@@ -1097,7 +1097,7 @@ const accountingDraft: Module = {
           options: [
             { id: "a", text: "It paid less cash tax than book tax", rebuttal: "That is what builds a DTL up. A decrease means the reverse is happening." },
             { id: "b", text: "It has higher future tax payments" },
-            { id: "c", text: "It reduced cash" },
+            { id: "c", text: "It recorded a gain on the reversal", rebuttal: "A DTL reversal is a timing catch-up on taxes already expensed. No gain is recorded." },
             { id: "d", text: "It paid more cash taxes than book taxes" },
           ],
           answerId: "d",
@@ -1161,7 +1161,7 @@ const accountingDraft: Module = {
           ],
           explanation:
             "The $100 write-down is a pre-tax charge, so net income falls $75. It is non-cash, so it is added back in full on the cash flow statement: −75 + 100 = +25 of cash, which is the tax saved. Inventory drops $100. Assets fall 100 − 25 = 75, equity falls 75, and the balance sheet balances.",
-          hint: "Any non-cash write-down leaves you with exactly the tax shield in cash.",
+          hint: "Any deductible non-cash write-down leaves you with exactly the tax shield in cash.",
         },
         {
           id: "acc-7-q2",
@@ -1285,11 +1285,11 @@ const accountingDraft: Module = {
           kind: "numeric",
           concepts: ["acc-non-cash", "acc-equity"],
           difficulty: "advanced",
-          context: "A company records $24 of stock-based compensation at a 25% tax rate. Ignore vesting tax windfalls.",
+          context: "A company records $60 of stock-based compensation at a 20% tax rate. Ignore vesting tax windfalls.",
           prompt: "What is the net increase in total shareholders' equity?",
-          answer: 6,
+          answer: 12,
           unit: "$",
-          explanation: "Retained earnings falls by the $18 after-tax expense, while additional paid-in capital rises by $24. Total equity therefore increases by $6, matching the cash tax benefit.",
+          explanation: "Retained earnings falls by the $48 after-tax expense, while additional paid-in capital rises by $60. Total equity therefore increases by $12, matching the cash tax benefit.",
         },
         {
           id: "acc-7-q9",
@@ -1329,7 +1329,7 @@ const accountingDraft: Module = {
               { id: "re", label: "Retained earnings", response: "delta", answer: -42 },
             ] },
           ],
-          hint: "Stock compensation moves equity twice. Check paid-in capital as well as retained earnings.",
+          hint: "The cash effect of a deductible non-cash charge is just its tax shield: the charge times the tax rate.",
           explanation: "The impairment reduces pre-tax income by $60 and net income by $42. Adding back the non-cash charge leaves cash up $18 from the tax shield. The asset falls $60, cash rises $18, and both total assets and retained earnings fall $42.",
         },
       ],
@@ -1359,7 +1359,7 @@ const accountingDraft: Module = {
             { id: "cash", label: "Cash at end of period", answer: -5 },
           ],
           explanation:
-            "Depreciation is 100 / 10 = 10 and interest is 10, so pre-tax income falls 20 and net income falls 15. On the cash flow statement: start at −15, add back 10 of depreciation for −5 of operating cash. Investing is −100 for the factory, financing is +100 from the debt, so those cancel. Net change in cash is −5, which is the after-tax interest.",
+            "Depreciation is 100 / 10 = 10 and interest is 10, so pre-tax income falls 20 and net income falls 15. On the cash flow statement: start at −15, add back 10 of depreciation for −5 of operating cash. Investing is −100 for the factory, financing is +100 from the debt, so those cancel. Net change in cash is −5: the 10 of interest paid, less the 5 of tax saved on the combined 20 of interest and depreciation.",
           hint: "The debt raise and the purchase offset each other. What is left is the real cost of carrying the asset.",
         },
         {
@@ -1428,7 +1428,7 @@ const accountingDraft: Module = {
           concepts: ["acc-linkages", "acc-balance-sheet"],
           difficulty: "interview",
           context: "Equipment with a $70 book value is sold for $90. Ignore taxes.",
-          prompt: "Complete the deferred-revenue recognition effects.",
+          prompt: "Complete the equipment-sale effects.",
           unit: "$",
           lines: [
             { id: "gain", label: "Gain on sale", answer: 20 },
@@ -1517,7 +1517,7 @@ const accountingDraft: Module = {
               { id: "re", label: "Retained earnings", response: "delta", answer: 40 },
             ] },
           ],
-          hint: "Ask whether the Income Statement is involved at all before calculating anything.",
+          hint: "No cash changes hands in either step, so the profit has to show up in working capital.",
           explanation: "The credit purchase creates inventory and accounts payable. The sale removes the inventory, creates $90 of receivables, and earns a $40 profit. No cash changes. Assets rise $90, while liabilities rise $50 and equity rises $40.",
         },
       ],
@@ -1548,8 +1548,8 @@ const accountingDraft: Module = {
         ], explanation: "The issuance and repurchase are financing transactions. Cash and equity both rise by the net $40, while net income is unchanged." },
         { id: "acc-9-q6", kind: "numeric", concepts: ["acc-deferred-tax"], difficulty: "advanced", context: "A company has $100 of net operating losses and expects to use only $60. The tax rate is 25%.", prompt: "What deferred tax asset is supportable before other adjustments?", answer: 15, unit: "$", explanation: "Only the $60 expected to be used supports a recognized tax benefit. At 25%, the supportable deferred tax asset is $15." },
         { id: "acc-9-q7", kind: "order", concepts: ["acc-accrual", "acc-cash-flow"], difficulty: "advanced", prompt: "Order the accounting for a customer prepayment from receipt through delivery.", steps: [
-          { id: "collect", text: "Collect cash from the customer" }, { id: "defer", text: "Record deferred revenue as a liability" }, { id: "deliver", text: "Deliver the contracted product or service" }, { id: "recognize", text: "Recognize revenue and reduce the liability" },
-        ], explanation: "Cash arrives before performance, so a liability is recorded first. Revenue is recognized only after the obligation is satisfied." },
+          { id: "collect", text: "Collect cash in advance and record a deferred revenue liability" }, { id: "partial", text: "Deliver part of the contracted service" }, { id: "recognize", text: "Recognize revenue for the delivered portion and reduce the liability" }, { id: "complete", text: "Finish delivery and recognize the remaining revenue" },
+        ], explanation: "Cash and the liability are recorded together when the prepayment arrives. Revenue is released from the liability only as the service is actually delivered." },
         { id: "acc-9-q8", kind: "impact", concepts: ["acc-non-cash", "acc-linkages"], difficulty: "advanced", context: "A company sells equipment for $55 with a $70 book value. The tax rate is 20%.", prompt: "Complete the effects, assuming the tax benefit is realized immediately.", unit: "$", lines: [
           { id: "ni", label: "Net income", answer: -12 }, { id: "cash", label: "Cash", answer: 58 }, { id: "ppe", label: "Net PP&E", answer: -70 },
         ], explanation: "The $15 loss reduces net income by $12 after tax. Cash receives $55 of proceeds plus a $3 tax benefit, for $58. Removing $70 of PP&E leaves total assets down $12, matching equity." },

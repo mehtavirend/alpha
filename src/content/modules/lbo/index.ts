@@ -12,29 +12,41 @@ import type {
 } from "../../types";
 
 type WrongOption = [text: string, rebuttal: string];
+type MultiOption = [correct: true, text: string] | [correct: false, text: string, rebuttal: string];
 type ImpactLine = [id: string, label: string, answer: number, tolerance?: number];
 
 function choice(
   id: string, concepts: string[], difficulty: Difficulty, prompt: string,
-  answer: string, wrong: WrongOption[], explanation: string, context?: string,
+  answer: string, answerAt: number, wrong: WrongOption[], explanation: string, context?: string,
 ): ChoiceQuestion {
-  const options: ChoiceOption[] = [
-    { id: "a", text: answer },
-    ...wrong.map(([text, rebuttal], index) => ({ id: String.fromCharCode(98 + index), text, rebuttal })),
-  ];
-  return { id, kind: "choice", concepts, difficulty, prompt, options, answerId: "a", explanation, ...(context ? { context } : {}) };
+  const ordered: Omit<ChoiceOption, "id">[] = wrong.map(([text, rebuttal]) => ({ text, rebuttal }));
+  ordered.splice(answerAt, 0, { text: answer });
+  const options: ChoiceOption[] = ordered.map((option, index) => ({ ...option, id: String.fromCharCode(97 + index) }));
+  return { id, kind: "choice", concepts, difficulty, prompt, options, answerId: String.fromCharCode(97 + answerAt), explanation, ...(context ? { context } : {}) };
 }
 
 function multi(
   id: string, concepts: string[], difficulty: Difficulty, prompt: string,
-  correct: string[], wrong: WrongOption[], explanation: string, context?: string,
+  items: MultiOption[], explanation: string, context?: string,
 ): MultiQuestion {
-  const correctOptions = correct.map((text, index) => ({ id: String.fromCharCode(97 + index), text }));
-  const wrongOptions = wrong.map(([text, rebuttal], index) => ({ id: String.fromCharCode(97 + correct.length + index), text, rebuttal }));
+  const options: ChoiceOption[] = items.map((item, index) => {
+    const optionId = String.fromCharCode(97 + index);
+    return item[0] ? { id: optionId, text: item[1] } : { id: optionId, text: item[1], rebuttal: item[2] };
+  });
   return {
     id, kind: "multi", concepts, difficulty, prompt,
-    options: [...correctOptions, ...wrongOptions], answerIds: correctOptions.map((option) => option.id),
+    options, answerIds: options.filter((_, index) => items[index][0]).map((option) => option.id),
     explanation, ...(context ? { context } : {}),
+  };
+}
+
+function withHints(module: Module, hints: Record<string, string>): Module {
+  return {
+    ...module,
+    levels: module.levels.map((level) => ({
+      ...level,
+      questions: level.questions.map((question) => (hints[question.id] ? { ...question, hint: hints[question.id] } : question)),
+    })),
   };
 }
 
@@ -70,7 +82,7 @@ function model(
   return { id, kind: "model", concepts, difficulty, context, prompt, sections, explanation, unit };
 }
 
-export const lbo: Module = {
+const lboDraft: Module = {
   id: "lbo",
   name: "LBO",
   tagline: "Sources and uses, debt schedules, cash sweeps, exit assumptions, MoIC, and IRR",
@@ -94,25 +106,28 @@ export const lbo: Module = {
       id: "lbo-1", moduleId: "lbo", index: 1, title: "LBO foundations",
       summary: "Understand the transaction, the role of leverage, and the profile of a financeable company.", difficulty: "fundamentals",
       questions: [
-        choice("lbo-1-q1", ["lbo-mechanics"], "fundamentals", "What does a sponsor acquire in a standard leveraged buyout?", "Control of a company, funded with sponsor equity and debt that the acquired business must support", [
-          ["Only a minority share position with no influence over operations", "A conventional LBO is a control transaction, even when management retains or rolls a minority stake."],
-          ["A portfolio of loans that remains separate from the operating company", "The debt finances an operating-company acquisition. The sponsor is buying equity control, not a loan portfolio."],
-          ["The seller's cash balance without assuming the rest of the business", "Cash may affect net debt at closing, but the acquired asset is the whole enterprise rather than one balance-sheet account."],
+        choice("lbo-1-q1", ["lbo-mechanics"], "fundamentals", "What does a sponsor acquire in a standard leveraged buyout?", "Control of the company, funded by sponsor equity plus debt the target itself must service", 1, [
+          ["A minority stake alongside management, with the debt held at the sponsor's fund level", "A conventional LBO is a control deal, and the acquisition debt sits at the company level, where the target's own cash flow services it."],
+          ["Control of the company, funded entirely by the sponsor's fund with debt added only after closing", "Acquisition debt is raised at closing as part of the purchase funding. That leverage is what makes the deal an LBO."],
+          ["The target's assets only, with its existing debt and liabilities left behind with the seller", "Asset purchases exist, but a standard LBO acquires the whole company. Existing debt is typically refinanced at closing rather than left behind."],
         ], "An LBO is a control acquisition financed with a mix of debt and sponsor equity. The target's future cash flow must pay interest and reduce debt, while the sponsor owns the residual equity value at exit."),
-        choice("lbo-1-q2", ["lbo-mechanics", "lbo-returns"], "fundamentals", "Why can debt magnify a sponsor's equity return when the investment performs well?", "Debt reduces the initial equity check, so value growth and debt repayment accrue to a smaller equity base", [
-          ["Debt automatically increases the company's revenue after closing", "Financing does not create sales. Revenue improves only if the business or market performs better."],
-          ["Lenders give the sponsor ownership without requiring repayment", "Debt has contractual interest and principal claims. Sponsor equity receives value only after those claims are satisfied."],
-          ["Interest expense raises net income and therefore raises equity value", "Interest expense lowers pre-tax income. Its tax deduction helps cash flow, but the expense itself does not raise earnings."],
+        choice("lbo-1-q2", ["lbo-mechanics", "lbo-returns"], "fundamentals", "Why can debt magnify a sponsor's equity return when the investment performs well?", "Debt shrinks the equity check, so gains in enterprise value accrue to a smaller equity base", 3, [
+          ["Debt is cheaper than equity, so it lowers the purchase multiple paid for the business", "The purchase multiple is negotiated with the seller. The financing mix changes who funds the price, not the price itself."],
+          ["The interest tax shield is large enough on its own to account for most of the sponsor's return", "The tax shield helps cash flow, but returns come mainly from EBITDA growth, debt paydown, and the exit multiple."],
+          ["Lenders absorb losses first, which protects the sponsor's equity in a downturn", "The opposite holds. Debt is senior, so equity absorbs losses first, and leverage magnifies the downside as well as the upside."],
         ], "Leverage lets the sponsor buy the same enterprise value with less initial equity. If enterprise value rises or company cash flow repays debt, the increase in equity value is measured against that smaller opening check."),
-        multi("lbo-1-q3", ["lbo-candidates"], "fundamentals", "Which qualities generally make a company a stronger LBO candidate?", ["Predictable recurring cash flow", "Defensible market position and stable margins", "Manageable capital expenditure needs"], [
-          ["Large ongoing cash burn with uncertain funding needs", "A persistent cash burn competes with interest and principal payments, making a highly levered capital structure fragile."],
-        ], "A lender and sponsor both need confidence that the business can produce cash across a cycle. Recurring revenue, durable margins, and moderate reinvestment needs create debt-service capacity and downside room."),
-        choice("lbo-1-q4", ["lbo-candidates", "lbo-covenants"], "core", "Why is a highly cyclical commodity producer often difficult to underwrite with heavy leverage?", "A downturn can reduce EBITDA just when fixed interest and principal obligations remain due", [
-          ["Commodity companies are legally prohibited from borrowing acquisition debt", "No general legal ban exists. The concern is volatile cash generation and limited downside protection."],
-          ["Cyclical companies cannot have tangible assets that lenders secure", "Many commodity businesses own substantial assets. Collateral does not eliminate earnings and liquidity volatility."],
-          ["Their enterprise values never change with market prices", "Commodity valuations often move sharply with prices, adding exit-value risk to cash-flow risk."],
+        multi("lbo-1-q3", ["lbo-candidates"], "fundamentals", "Which qualities generally make a company a stronger LBO candidate?", [
+          [true, "Predictable recurring cash flow"],
+          [false, "Revenue growth funded by ongoing cash burn", "Cash burn competes with interest and principal payments, which makes a highly levered structure fragile."],
+          [true, "Modest ongoing capital expenditure needs"],
+          [false, "High fixed costs in a cyclical end market", "High operating leverage in a cyclical market makes EBITDA swing sharply, which is hard to pair with fixed debt service."],
+        ], "Lenders and sponsors need confidence that the business produces cash through a cycle. Recurring revenue and modest reinvestment create debt-service capacity, while cash burn and high fixed costs in a cyclical market leave little room for fixed obligations."),
+        choice("lbo-1-q4", ["lbo-candidates", "lbo-covenants"], "core", "Why is a highly cyclical commodity producer often difficult to underwrite with heavy leverage?", "A downturn can cut EBITDA while interest and principal payments stay fixed", 0, [
+          ["Its assets are too specialized to serve as collateral for secured lenders", "Many commodity producers own substantial, financeable hard assets. The core problem is volatile cash flow against fixed debt service."],
+          ["Hedging locks in prices, leaving little EBITDA growth for the sponsor to underwrite", "Hedges smooth near-term cash flow but rarely cover a multi-year hold. The leverage concern is earnings volatility, not limited growth."],
+          ["Inventory write-downs automatically trigger immediate repayment under most credit agreements", "Write-downs hurt earnings but don't by themselves force repayment. The issue is the gap between volatile EBITDA and fixed obligations."],
         ], "Debt service is contractual while commodity earnings can move sharply. A sponsor that sizes leverage to peak EBITDA may face weak coverage, covenant pressure, and little repayment capacity when prices normalize."),
-        order("lbo-1-q5", ["lbo-mechanics"], "core", "Put the core stages of a basic LBO analysis in order.", ["Calculate entry enterprise value and transaction uses", "Size debt and solve for the sponsor equity contribution", "Forecast operating results and free cash flow", "Apply available cash to debt repayment", "Calculate exit enterprise value and subtract remaining net debt", "Calculate MoIC and IRR"], "The analysis starts by determining what must be funded and ends by measuring sponsor proceeds. The operating forecast connects those points because cash generation controls debt repayment and exit EBITDA supports terminal value."),
+        order("lbo-1-q5", ["lbo-mechanics"], "core", "Put the core stages of a basic LBO analysis in order.", ["Calculate entry enterprise value and transaction uses", "Size debt and solve for the sponsor equity contribution", "Forecast operating results and free cash flow after interest on the new debt", "Apply available cash to debt repayment", "Calculate exit enterprise value and subtract remaining net debt", "Calculate MoIC and IRR"], "The analysis starts by determining what must be funded and ends by measuring sponsor proceeds. Free cash flow depends on interest on the new debt, debt repayment depends on that cash flow, and exit equity depends on the debt left."),
         numeric("lbo-1-q6", ["lbo-mechanics"], "core", "A target has $72m of LTM EBITDA and is purchased for 9.0x EBITDA.", "What is entry enterprise value?", 648, "$m", "Entry enterprise value equals the purchase multiple times the relevant EBITDA. Multiplying $72m by 9.0x gives $648m, before adding fees or considering how the acquisition is financed."),
         numeric("lbo-1-q7", ["lbo-sources-uses"], "core", "Entry enterprise value is $648m. The business can raise $288m of acquisition debt, with no other uses or sources.", "What sponsor equity is required?", 360, "$m", "Sponsor equity is the funding plug after debt. The $648m use less $288m of debt leaves a $360m equity contribution, so debt funds 44.4% and equity funds 55.6% of the purchase."),
         impact("lbo-1-q8", ["lbo-mechanics", "lbo-returns"], "core", "A sponsor invests $300m. At exit, enterprise value is $760m and remaining net debt is $190m.", "Complete the basic exit return bridge.", [["equity", "Exit equity value ($m)", 570], ["gain", "Equity value gained ($m)", 270], ["moic", "MoIC", 1.9, 0.01]], "Exit equity value is $760m less $190m of net debt, or $570m. Relative to the $300m opening check, the sponsor gains $270m and realizes a 1.90x multiple of invested capital."),
@@ -124,27 +139,30 @@ export const lbo: Module = {
       id: "lbo-2", moduleId: "lbo", index: 2, title: "Sources and uses",
       summary: "Build the acquisition funding table and solve cleanly for sponsor equity.", difficulty: "core",
       questions: [
-        choice("lbo-2-q1", ["lbo-sources-uses"], "core", "Which item normally appears as a use of funds in an LBO sources and uses table?", "Refinancing the target's existing debt at closing", [
-          ["The new term loan raised for the acquisition", "New acquisition debt supplies cash and therefore belongs in sources, not uses."],
-          ["The sponsor's common equity contribution", "Sponsor equity is a funding source that fills the gap after all other sources are counted."],
-          ["Management equity rolled into the new ownership structure", "Rollover equity reduces the new cash equity need and is presented as a source of funding."],
+        choice("lbo-2-q1", ["lbo-sources-uses"], "core", "Which item normally appears as a use of funds in an LBO sources and uses table?", "Refinancing the target's existing debt at closing", 2, [
+          ["The new term loan raised to fund the purchase", "New acquisition debt supplies cash, so it belongs in sources, not uses."],
+          ["Management equity rolled into the new company", "Rollover equity reduces the new cash equity needed and is presented as a source of funding."],
+          ["Excess cash on the target's balance sheet at closing", "Usable excess cash helps fund the deal, so it appears as a source, not a use."],
         ], "Existing debt is usually repaid because a change of control triggers repayment or new lenders require a clean structure. Purchase consideration, debt refinancing, fees, and minimum cash are common uses."),
-        choice("lbo-2-q2", ["lbo-sources-uses"], "core", "How should usable excess target cash affect the transaction funding table?", "It is a source that reduces the external funding requirement", [
-          ["It increases enterprise value dollar for dollar", "Enterprise value excludes excess cash. Cash affects the bridge to equity value and available transaction funding."],
-          ["It is an advisory fee paid to the sponsor", "Existing cash belongs to the target balance sheet. Advisory fees are separate transaction uses."],
-          ["It must remain untouched regardless of operating liquidity needs", "The model preserves required minimum cash, but genuinely excess cash can fund the transaction."],
+        choice("lbo-2-q2", ["lbo-sources-uses"], "core", "How should usable excess target cash affect the transaction funding table?", "It is a source that reduces the external funding needed", 2, [
+          ["It is a use, because the buyer pays the seller for it", "The equity purchase price already reflects the cash. Once acquired, excess cash can fund the deal, so it shows up as a source."],
+          ["It increases enterprise value dollar for dollar", "Enterprise value excludes excess cash. Cash affects the bridge to equity value and the funding available for the deal."],
+          ["It stays on the balance sheet as part of minimum cash", "Only the operating minimum stays. Cash above that minimum is excess by definition and can fund the transaction."],
         ], "Cash above the amount required to operate the business can be swept into the transaction as a source. The minimum balance remains available to protect day-to-day liquidity after closing."),
         numeric("lbo-2-q3", ["lbo-sources-uses"], "core", "A target's enterprise value is $820m, existing debt is $140m, and excess cash is $35m.", "What equity purchase price is paid to the seller?", 715, "$m", "Equity purchase price equals enterprise value less debt plus cash. Starting with $820m, subtracting $140m and adding $35m produces $715m paid for the seller's equity."),
         numeric("lbo-2-q4", ["lbo-sources-uses"], "core", "The seller receives $715m for equity. Existing debt of $140m is refinanced, fees are $28m, and $12m of new minimum cash is funded.", "What are total uses?", 895, "$m", "Total uses are $715m of equity purchase price, $140m of debt refinancing, $28m of fees, and $12m of required cash. These items sum to $895m and must be matched by sources."),
-        choice("lbo-2-q5", ["lbo-sources-uses"], "core", "Why is sponsor equity usually described as the plug in sources and uses?", "It equals total uses less all committed debt, rollover equity, and other sources", [
-          ["It is fixed before purchase price and debt capacity are known", "Sponsor equity can only be solved after transaction uses and the other committed sources are established."],
-          ["It is the historical book equity on the target balance sheet", "Sponsor equity is a new cash or rollover contribution, not the target's pre-deal accounting equity."],
-          ["It must equal debt in every transaction", "Debt and equity shares depend on purchase price, leverage capacity, fees, and rollover rather than a required one-to-one ratio."],
+        choice("lbo-2-q5", ["lbo-sources-uses"], "core", "Why is sponsor equity usually described as the plug in sources and uses?", "It equals total uses less debt, rollover, and any other sources", 0, [
+          ["It is set first, and debt is then sized to cover the remaining uses", "Debt is sized to what the business can support, usually a multiple of EBITDA. The sponsor then funds whatever is left."],
+          ["It is the target's existing book equity carried into the new structure", "Sponsor equity is a new cash or rollover contribution, not the target's pre-deal accounting equity."],
+          ["It is sized to hit the target IRR, with fees adjusting to balance the table", "Fees are set by advisers and lenders, not used to balance the table. The return target shapes the bid price, not the plug."],
         ], "The acquisition must be fully funded, while debt and rollover amounts are constrained independently. Sponsor equity absorbs the remaining difference, so higher uses or lower debt capacity increase the check directly."),
-        multi("lbo-2-q6", ["lbo-sources-uses"], "core", "Which items are commonly treated as acquisition funding sources?", ["New senior debt", "Sponsor common equity", "Management rollover equity"], [
-          ["Financing and advisory fees", "Fees consume funding and therefore belong in uses, even when a debt tranche finances them indirectly."],
-        ], "Sources identify who provides transaction funding: lenders, the sponsor, and any rolling owners. Fees do not provide cash; they increase the amount those funding parties must contribute."),
-        numeric("lbo-2-q7", ["lbo-sources-uses"], "core", "Total uses are $895m. New debt provides $430m, management rolls $45m, and target cash contributes $20m.", "What sponsor equity check balances the transaction?", 400, "$m", "Non-sponsor sources total $495m: $430m of debt, $45m of rollover, and $20m of target cash. Subtracting that amount from $895m of uses leaves a $400m sponsor check."),
+        multi("lbo-2-q6", ["lbo-sources-uses"], "core", "Which items are commonly treated as acquisition funding sources?", [
+          [false, "Financing and advisory fees", "Fees consume funding, so they belong in uses even when a debt tranche finances them indirectly."],
+          [false, "Refinancing the target's existing debt", "Repaying existing debt consumes funding at closing, so it is a use."],
+          [true, "Management rollover equity"],
+          [false, "Minimum cash funded onto the balance sheet at closing", "Funding a minimum cash balance spends money at closing, so it is a use."],
+        ], "Sources are the parties that put money into the deal: lenders, the sponsor, rolling owners, and usable target cash. Fees, debt refinancing, and funded minimum cash all consume money, so they are uses."),
+        numeric("lbo-2-q7", ["lbo-sources-uses"], "core", "Continuing the same deal, total uses are $895m. New debt provides $430m, management rolls $45m, and the target's $35m of excess cash is used as a source.", "What sponsor equity check balances the transaction?", 385, "$m", "Non-sponsor sources total $510m: $430m of debt, $45m of rollover, and $35m of target cash. Subtracting that amount from $895m of uses leaves a $385m sponsor check."),
         impact("lbo-2-q8", ["lbo-sources-uses"], "core", "A transaction has $960m of uses, $500m of new debt, $40m of rollover equity, and $15m of usable target cash.", "Complete the acquisition funding mix.", [["other", "Sources before sponsor equity ($m)", 555], ["sponsor", "Sponsor equity ($m)", 405], ["equitypct", "Sponsor equity as percent of uses", 42.19, 0.05]], "Debt, rollover, and target cash provide $555m, so sponsor equity must provide $405m. Dividing $405m by $960m shows that the sponsor directly funds about 42.2% of total uses."),
         numeric("lbo-2-q9", ["lbo-sources-uses", "lbo-sensitivities"], "advanced", "A deal initially requires $380m of sponsor equity. Purchase price rises by $25m, fees rise by $4m, and debt commitments rise by $10m.", "What is the revised sponsor equity requirement?", 399, "$m", "The sponsor absorbs $29m of incremental uses but receives $10m of incremental debt funding. The net $19m increase takes the equity check from $380m to $399m."),
         model("lbo-2-q10", ["lbo-sources-uses"], "advanced", "Purchase enterprise value is $750m. Fees are $24m and minimum cash funding is $6m. New debt is $360m and seller rollover is $30m.", "Complete the sources and uses model.", [
@@ -157,25 +175,28 @@ export const lbo: Module = {
       id: "lbo-3", moduleId: "lbo", index: 3, title: "Debt structure and repayment",
       summary: "Understand the capital stack, interest burden, amortization, and cash sweep.", difficulty: "core",
       questions: [
-        choice("lbo-3-q1", ["lbo-debt"], "core", "What is the primary purpose of a revolving credit facility in an LBO?", "Provide flexible liquidity for seasonal working capital and temporary cash shortfalls", [
-          ["Fund the sponsor's permanent equity contribution", "A revolver is debt available to the company, not a substitute for the sponsor's required equity capitalization."],
-          ["Eliminate amortization on every other debt tranche", "Revolver availability does not cancel principal obligations in separate debt tranches."],
-          ["Guarantee that the company can never breach a covenant", "Liquidity can provide time, but borrowing may increase leverage and cannot prevent performance-driven covenant breaches."],
+        choice("lbo-3-q1", ["lbo-debt"], "core", "What is the primary purpose of a revolving credit facility in an LBO?", "Flexible liquidity for working-capital swings and short-term needs", 3, [
+          ["Permanent acquisition funding that stays fully drawn through the hold", "Revolvers are usually undrawn or lightly drawn at close. Term debt and notes provide the permanent acquisition funding."],
+          ["A bridge that is refinanced by high-yield notes shortly after closing", "That describes a bridge loan, which is a separate facility. A revolver stays in place as an ongoing liquidity line."],
+          ["A standby line that cures covenant breaches when EBITDA falls short", "Drawing the revolver adds debt and can worsen leverage. It provides liquidity, not covenant protection."],
         ], "The revolver is a flexible liquidity backstop that can be drawn and repaid as operating cash moves. It is usually senior secured and is not intended to remain fully drawn as permanent acquisition financing."),
-        order("lbo-3-q2", ["lbo-debt"], "core", "Order these claims from most senior to most junior in a typical LBO capital stack.", ["Revolving credit facility", "Senior secured term loan", "Senior unsecured notes", "Subordinated or mezzanine debt", "Sponsor common equity"], "Priority determines who is repaid first in a restructuring and therefore influences required yield. Secured facilities generally sit above unsecured and subordinated claims, while common equity receives residual value."),
-        choice("lbo-3-q3", ["lbo-debt"], "core", "What distinguishes mandatory amortization from an optional cash sweep?", "Mandatory amortization follows a contractual schedule, while a sweep uses a defined share of excess cash flow", [
-          ["Mandatory amortization is paid only if the sponsor elects to pay it", "Scheduled amortization is a contractual obligation rather than a discretionary sponsor decision."],
-          ["A cash sweep always pays a dividend before debt", "A sweep directs excess cash to lenders. Dividend capacity is governed separately and is often restricted."],
-          ["The terms describe exactly the same repayment mechanism", "Both reduce debt, but one is scheduled and the other depends on excess cash flow and negotiated sweep terms."],
+        order("lbo-3-q2", ["lbo-debt"], "core", "Order these claims from most senior to most junior in a typical LBO capital stack.", ["First-lien secured debt (revolver and term loan)", "Second-lien secured term loan", "Senior unsecured notes", "Subordinated or mezzanine debt", "Sponsor common equity"], "Priority determines who is repaid first in a restructuring, which drives each tranche's required yield. The revolver and first-lien term loan usually share the same collateral pari passu, ahead of second-lien, unsecured, and subordinated claims. Common equity receives what is left."),
+        choice("lbo-3-q3", ["lbo-debt"], "core", "What distinguishes mandatory amortization from an optional cash sweep?", "Amortization follows a fixed schedule; a sweep applies a share of excess cash", 1, [
+          ["Amortization applies to bonds, while a sweep applies only to the revolver", "Both are term-loan features. Bonds usually have no amortization, and the revolver is repaid at the company's discretion."],
+          ["Amortization varies with cash flow, while the sweep is a fixed annual payment", "This reverses them. Scheduled amortization is due regardless of performance; the sweep amount moves with excess cash flow."],
+          ["Amortization reduces interest expense, while a sweep reduces principal", "Both repay principal, which in turn lowers future interest. They differ in what sets the amount."],
         ], "Scheduled amortization is due regardless of excess cash production, subject to the credit agreement. The sweep captures additional cash after defined deductions and accelerates repayment beyond that schedule."),
-        multi("lbo-3-q4", ["lbo-debt", "lbo-covenants"], "core", "Which features generally make a debt tranche less risky to its lender?", ["First-priority collateral", "Earlier contractual maturity", "Tighter covenant protection"], [
-          ["Payment only after all junior claims are satisfied", "A claim paid after junior creditors would be structurally worse because its recovery priority is lower."],
-        ], "Collateral, priority, shorter exposure, and stronger controls can reduce expected loss. Lower-risk tranches usually accept lower pricing, while junior capital requires higher returns for weaker recovery prospects."),
+        multi("lbo-3-q4", ["lbo-debt", "lbo-covenants"], "core", "Which features generally make a debt tranche less risky to its lender?", [
+          [false, "A longer maturity than the other tranches", "A longer maturity extends the lender's exposure and usually means being repaid after shorter tranches."],
+          [true, "First-priority collateral"],
+          [false, "PIK interest instead of cash interest", "PIK lets the claim compound without cash payments, which raises exposure and loss severity."],
+          [false, "Subordination to a larger senior tranche", "Sitting behind other debt lowers recovery in a default, which adds risk."],
+        ], "Collateral gives a lender first claim on specific assets, improving recovery in a default. Longer maturities, PIK interest, and subordination all leave the lender more exposed, which is why those tranches demand higher yields."),
         numeric("lbo-3-q5", ["lbo-debt"], "core", "A $240m term loan carries an 8.5% cash interest rate and has no intra-year repayment.", "What annual cash interest expense does the loan generate?", 20.4, "$m", "Cash interest equals average debt balance times the cash coupon. Applying 8.5% to $240m produces $20.4m of annual interest before considering fees, floors, or other tranches."),
-        choice("lbo-3-q6", ["lbo-debt"], "core", "Why is interest commonly calculated on average debt balance in an annual LBO model?", "Debt changes during the year, so the average approximates the balance outstanding while interest accrues", [
-          ["Ending debt always equals exactly half of beginning debt", "No fixed relationship exists. The average approximates timing, not an assumption that debt halves each year."],
-          ["Lenders charge interest only on debt repaid during the year", "Interest accrues on debt while it remains outstanding, including balances not repaid during the period."],
-          ["Average debt removes every circular reference automatically", "Average balances can create circularity because repayment depends on cash flow after interest."],
+        choice("lbo-3-q6", ["lbo-debt"], "core", "Why is interest commonly calculated on average debt balance in an annual LBO model?", "Debt changes during the year, so the average approximates the balance outstanding", 1, [
+          ["Credit agreements require interest to be charged on the average annual balance", "Interest accrues on actual daily balances. The average is a modeling approximation for an annual period, not a contract term."],
+          ["It avoids the circular reference that beginning-balance interest would create", "It's the other way around. Average balances create the circularity, because ending debt depends on cash flow after interest."],
+          ["Beginning debt understates interest when repayments happen during the year", "When debt falls during the year, beginning debt overstates interest. The average corrects for that."],
         ], "When principal declines, beginning debt overstates and ending debt understates the balance that generated interest. An average provides a practical annual approximation, although it can introduce circularity."),
         numeric("lbo-3-q7", ["lbo-debt"], "core", "Beginning term debt is $300m. The company makes $15m of mandatory amortization and a $25m year-end sweep.", "What is ending term debt?", 260, "$m", "Both repayment mechanisms reduce principal. Subtracting $15m of scheduled amortization and $25m of sweep repayment from $300m leaves $260m of ending term debt."),
         impact("lbo-3-q8", ["lbo-debt"], "advanced", "Beginning debt is $420m. Mandatory amortization is $12m. Excess cash flow is $50m and the sweep percentage is 60%.", "Complete the annual debt roll-forward.", [["sweep", "Optional sweep repayment", 30], ["totalpay", "Total principal repayment", 42], ["ending", "Ending debt", 378]], "The sweep captures 60% of $50m, or $30m. Adding $12m of mandatory amortization produces $42m of total repayment and reduces debt from $420m to $378m.", "$m"),
@@ -190,26 +211,29 @@ export const lbo: Module = {
       id: "lbo-4", moduleId: "lbo", index: 4, title: "Operating case and free cash flow",
       summary: "Translate operating assumptions into cash available for debt service.", difficulty: "core",
       questions: [
-        choice("lbo-4-q1", ["lbo-operating-model"], "core", "Why is EBITDA not the same as cash available to repay acquisition debt?", "Cash interest, taxes, capex, and working-capital investment still consume cash below EBITDA", [
-          ["EBITDA already deducts every financing and investing outflow", "EBITDA is before interest, taxes, depreciation, and amortization and does not capture capex or working capital."],
-          ["EBITDA can only be calculated after all debt is repaid", "EBITDA is an operating measure that can be calculated regardless of capital structure."],
-          ["Every dollar of EBITDA must remain as restricted cash", "EBITDA is not a cash balance. The model converts operating earnings into cash after required uses."],
+        choice("lbo-4-q1", ["lbo-operating-model"], "core", "Why is EBITDA not the same as cash available to repay acquisition debt?", "Interest, taxes, capex, and working capital all use cash below EBITDA", 3, [
+          ["Depreciation must be paid in cash before any debt can be repaid", "Depreciation is non-cash. Capex is the cash outflow; depreciation affects cash only through taxes."],
+          ["EBITDA includes deferred revenue that must be reversed before it becomes cash", "Timing differences in revenue show up in working capital. The main gaps to cash are interest, taxes, capex, and working capital."],
+          ["Lenders count only the EBITDA left after the sponsor's monitoring fees", "Monitoring fees are small and often added back in covenant EBITDA. The large gaps are interest, taxes, capex, and working capital."],
         ], "EBITDA is a starting point for cash generation, not the finish. A leveraged business must fund interest, taxes, capital spending, and working capital before residual cash can reduce debt."),
         numeric("lbo-4-q2", ["lbo-operating-model"], "core", "Revenue is $500m and EBITDA margin is 18%.", "What is EBITDA?", 90, "$m", "EBITDA equals revenue multiplied by EBITDA margin. Applying an 18% margin to $500m of revenue produces $90m of operating earnings before the cash items below EBITDA."),
-        choice("lbo-4-q3", ["lbo-operating-model"], "core", "How does an increase in net working capital affect free cash flow?", "It reduces free cash flow because additional operating assets must be funded", [
-          ["It increases free cash flow because every asset increase is a source", "An increase in receivables or inventory uses cash. Operating liability increases are cash sources."],
-          ["It has no effect because working capital is excluded from EBITDA", "Exclusion from EBITDA is why the cash-flow bridge subtracts working-capital investment separately."],
-          ["It reduces enterprise value but always leaves cash unchanged", "Working-capital investment immediately affects cash, while any valuation effect depends on the broader outlook."],
+        choice("lbo-4-q3", ["lbo-operating-model"], "core", "How does an increase in net working capital affect free cash flow?", "It reduces FCF because the extra operating assets must be funded", 0, [
+          ["It increases FCF because more current assets mean more liquidity", "Higher receivables or inventory tie up cash. Increases in operating liabilities, such as payables, are what provide cash."],
+          ["It has no effect because working capital stays on the balance sheet", "Balance-sheet changes are exactly what hits cash. More receivables or inventory means cash tied up rather than collected."],
+          ["It reduces EBITDA, which then flows through to lower free cash flow", "Working capital sits below EBITDA. It reduces cash flow directly without changing EBITDA."],
         ], "Higher receivables or inventory ties up cash, while higher payables can provide cash. The LBO bridge subtracts an increase in net working capital because that funding is unavailable for debt repayment."),
         numeric("lbo-4-q4", ["lbo-operating-model"], "core", "EBITDA is $96m, depreciation is $14m, and the tax rate is 25%. There is no interest expense.", "What are cash taxes if taxable income equals EBIT?", 20.5, "$m", "EBIT is EBITDA less depreciation, or $82m. Applying the 25% tax rate gives $20.5m of cash taxes when no interest deduction or other tax adjustment is included."),
-        multi("lbo-4-q5", ["lbo-operating-model", "lbo-debt"], "core", "Which items should reduce cash available for optional debt repayment?", ["Cash interest", "Cash taxes", "Capital expenditures"], [
-          ["Non-cash depreciation by itself", "Depreciation reduces taxable income but does not directly use cash, so subtracting it again would double count it."],
-        ], "Interest, taxes, and capital expenditures require actual cash payments. Depreciation matters through taxes and accounting earnings, but it is not itself a cash outflow in the period recorded."),
+        multi("lbo-4-q5", ["lbo-operating-model", "lbo-debt"], "core", "Which items should reduce cash available for optional debt repayment?", [
+          [true, "Cash interest"],
+          [false, "Non-cash depreciation by itself", "Depreciation reduces taxable income but doesn't use cash, so subtracting it again would double count it."],
+          [false, "Stock-based compensation expense", "Stock compensation is non-cash. It dilutes equity but doesn't use cash in the period."],
+          [true, "Capital expenditures"],
+        ], "Interest and capex require cash payments, as do taxes and working-capital investment. Depreciation and stock compensation are non-cash; they matter through taxes and dilution but don't use cash in the period."),
         numeric("lbo-4-q6", ["lbo-operating-model"], "core", "EBITDA is $125m, cash interest is $32m, cash taxes are $16m, capex is $24m, and net working capital increases by $7m.", "What is free cash flow before debt repayment?", 46, "$m", "Subtract all cash uses from EBITDA: $125m less $32m of interest, $16m of taxes, $24m of capex, and $7m of working-capital investment. The result is $46m before principal repayment."),
         impact("lbo-4-q7", ["lbo-operating-model"], "advanced", "Revenue is $640m at a 20% EBITDA margin. Cash interest is $35m, taxes are $18m, capex is $26m, and working capital uses $9m.", "Complete the operating cash bridge.", [["ebitda", "EBITDA", 128], ["cashuses", "Cash uses below EBITDA", 88], ["fcf", "Free cash flow before debt repayment", 40]], "A 20% margin on $640m produces $128m of EBITDA. The four cash uses total $88m, leaving $40m of free cash flow that can support amortization, a sweep, or liquidity.", "$m"),
-        order("lbo-4-q8", ["lbo-operating-model", "lbo-debt"], "advanced", "Order the lines in a simplified annual LBO cash-flow build.", ["Start with EBITDA from revenue and margin", "Subtract cash interest", "Subtract cash taxes", "Subtract capex and working-capital investment", "Pay mandatory principal amortization", "Apply residual cash to the optional sweep"], "The operating forecast produces EBITDA, while the debt schedule supplies interest. After taxes and reinvestment, remaining cash first satisfies contractual principal payments and then any negotiated sweep."),
+        order("lbo-4-q8", ["lbo-operating-model", "lbo-debt"], "advanced", "Order the lines in a simplified annual LBO cash-flow build.", ["Project revenue from the growth assumptions", "Apply the margin to get EBITDA", "Subtract interest, taxes, capex, and working capital to get free cash flow", "Pay mandatory principal amortization", "Apply the remaining cash to the optional sweep"], "The operating forecast produces EBITDA, and subtracting interest, taxes, capex, and working capital gives free cash flow. That cash first covers contractual amortization, and whatever remains goes to the sweep."),
         numeric("lbo-4-q9", ["lbo-operating-model", "lbo-debt"], "advanced", "Free cash flow before principal is $52m. Mandatory amortization is $8m, minimum cash must increase by $5m, and 75% of remaining cash is swept.", "How much optional debt repayment occurs?", 29.25, "$m", "After $8m of mandatory amortization and $5m retained for minimum cash, excess cash is $39m. A 75% sweep applies $29.25m to optional repayment, with the rest retained."),
-        model("lbo-4-q10", ["lbo-operating-model", "lbo-debt"], "interview", "Revenue is $700m, EBITDA margin is 19%, cash interest is $41m, taxes are $17m, capex is $28m, working capital uses $6m, and mandatory amortization is $9m.", "Complete the first-year cash flow and debt-paydown model.", [
+        model("lbo-4-q10", ["lbo-operating-model", "lbo-debt"], "interview", "Revenue is $700m, EBITDA margin is 19%, cash interest is $41m, taxes are $17m, capex is $28m, working capital uses $6m, and mandatory amortization is $9m. Minimum cash is already funded, and all cash left after amortization sweeps the term loan.", "Complete the first-year cash flow and debt-paydown model.", [
           { id: "operations", title: "Operating case", lines: [{ id: "ebitda", label: "EBITDA", response: "value", answer: 133 }, { id: "preprincipal", label: "Cash flow before principal", response: "value", answer: 41 }] },
           { id: "repayment", title: "Debt repayment", lines: [{ id: "mandatory", label: "Mandatory amortization", response: "value", answer: 9 }, { id: "sweep", label: "Optional sweep", response: "value", answer: 32 }, { id: "total", label: "Total principal reduction", response: "value", answer: 41 }] },
         ], "Revenue and margin produce $133m of EBITDA. Subtracting $41m of interest, $17m of taxes, $28m of capex, and $6m of working capital leaves $41m, all of which repays principal."),
@@ -219,22 +243,25 @@ export const lbo: Module = {
       id: "lbo-5", moduleId: "lbo", index: 5, title: "MoIC and IRR",
       summary: "Calculate sponsor proceeds and understand how value and time shape returns.", difficulty: "advanced",
       questions: [
-        choice("lbo-5-q1", ["lbo-returns"], "advanced", "What is the key difference between MoIC and IRR?", "MoIC measures total value relative to invested capital, while IRR also reflects when cash is received", [
-          ["MoIC includes timing but IRR ignores the hold period", "The relationship is reversed. IRR annualizes cash flows over time, while MoIC does not incorporate timing."],
-          ["IRR can only be calculated when the investment loses money", "IRR applies to profitable and unprofitable cash-flow streams, subject to limitations with unusual patterns."],
-          ["The metrics are always identical when expressed as percentages", "A multiple and an annualized rate answer different questions and are not numerically interchangeable."],
+        choice("lbo-5-q1", ["lbo-returns"], "advanced", "What is the key difference between MoIC and IRR?", "MoIC measures total value returned; IRR also reflects timing", 2, [
+          ["MoIC is stated gross of fees, while IRR is always net of fees", "Both can be stated gross or net. What separates them is timing, not fee treatment."],
+          ["MoIC includes interim dividends, while IRR counts only exit proceeds", "Both include interim distributions. IRR also weights each cash flow by when it arrives."],
+          ["MoIC is an annualized rate, while IRR is a cumulative multiple", "This reverses them. IRR is the annualized rate; MoIC is the cumulative multiple."],
         ], "MoIC divides total sponsor proceeds by invested equity and says nothing about speed. IRR is the annualized rate implied by the timing of contributions and distributions, so faster realization increases IRR for the same MoIC."),
-        numeric("lbo-5-q2", ["lbo-returns", "lbo-sources-uses"], "advanced", "A sponsor funds $420m at close and receives no interim distributions.", "What is invested capital for the return calculation?", 420, "$m", "With no later contributions or early distributions, invested capital is the $420m closing equity check. It is the denominator for MoIC and the initial negative cash flow in the IRR calculation."),
+        numeric("lbo-5-q2", ["lbo-returns", "lbo-sources-uses"], "advanced", "A sponsor funds $420m at close. In year two it contributes another $30m to fund an add-on, and in year three it receives a $50m dividend.", "What invested capital goes in the MoIC denominator?", 450, "$m", "Invested capital counts every contribution: $420m at close plus $30m in year two. The $50m dividend is a distribution, so it belongs in total proceeds, the numerator, rather than reducing the denominator."),
         numeric("lbo-5-q3", ["lbo-returns"], "advanced", "Exit-year EBITDA is $145m and the assumed exit multiple is 9.5x.", "What is exit enterprise value?", 1377.5, "$m", "Exit enterprise value equals $145m multiplied by 9.5x, which produces $1,377.5m. The sponsor does not receive this whole amount because remaining debt and other claims must be deducted."),
         numeric("lbo-5-q4", ["lbo-returns"], "advanced", "Exit enterprise value is $1,377.5m, debt is $410m, and cash is $22m.", "What is exit equity value?", 989.5, "$m", "Net debt is $410m less $22m of cash, or $388m. Subtracting net debt from $1,377.5m of enterprise value leaves $989.5m attributable to equity owners."),
-        choice("lbo-5-q5", ["lbo-returns"], "advanced", "Two investments each return 2.0x with no interim distributions. Which has the higher IRR?", "The investment that returns the proceeds sooner", [
-          ["The investment with the longer hold because it compounds longer", "Reaching the same 2.0x outcome more slowly lowers the annualized return rather than improving it."],
-          ["They have identical IRRs because their MoICs match", "Matching multiples do not imply matching annualized returns when proceeds arrive at different times."],
-          ["Timing cannot affect any private-equity return metric", "Timing is central to IRR and is why sponsors often value earlier distributions."],
+        choice("lbo-5-q5", ["lbo-returns"], "advanced", "Two investments each return 2.0x with no interim distributions. Which has the higher IRR?", "The one that returns the proceeds sooner", 0, [
+          ["The one held longer, since it compounds for more years", "Reaching the same 2.0x more slowly lowers the annualized return rather than raising it."],
+          ["Neither, because matching MoICs imply matching IRRs", "Matching multiples don't imply matching annualized returns when proceeds arrive at different times."],
+          ["The one with more debt, since leverage raises IRR", "Leverage affects how the 2.0x was reached, but given the same multiple, only timing changes IRR."],
         ], "IRR rewards speed because the same gain is earned over fewer years. A 2.0x return in three years is about 26%, while a 2.0x return in five years is about 15%."),
-        multi("lbo-5-q6", ["lbo-returns", "lbo-drivers"], "advanced", "Which changes increase exit equity value if all other assumptions remain fixed?", ["Higher exit EBITDA", "A higher exit valuation multiple", "More debt repayment before exit"], [
-          ["A larger remaining debt balance", "More debt at exit is a larger claim deducted from enterprise value, so it reduces sponsor equity proceeds."],
-        ], "Exit equity is enterprise value less net debt. EBITDA and the exit multiple build enterprise value, while debt repayment reduces the claim subtracted from it, so each correct change raises sponsor proceeds."),
+        multi("lbo-5-q6", ["lbo-returns", "lbo-drivers"], "advanced", "Which changes increase exit equity value if all other assumptions remain fixed?", [
+          [false, "Higher transaction fees paid at entry", "Equity-funded entry fees raise the amount invested, which lowers returns, but they don't change exit enterprise value or exit debt."],
+          [true, "Higher exit EBITDA"],
+          [false, "A larger remaining debt balance", "More debt at exit is a larger claim deducted from enterprise value, so it reduces sponsor proceeds."],
+          [true, "A higher exit valuation multiple"],
+        ], "Exit equity is EBITDA times the exit multiple, less net debt. Higher EBITDA and a higher multiple raise enterprise value. More debt lowers exit equity, and entry fees change the amount invested, not the value at exit."),
         numeric("lbo-5-q7", ["lbo-returns"], "advanced", "A sponsor invests $420m and receives $989.5m at exit with no other cash flows.", "What is the MoIC?", 2.36, "x", "MoIC is $989.5m divided by $420m, which equals approximately 2.36x. The sponsor earns $569.5m above invested capital, but the hold period is still needed to evaluate annualized performance.", 0.01),
         numeric("lbo-5-q8", ["lbo-returns"], "advanced", "A sponsor earns 2.0x over a five-year hold with no interim cash flows.", "What is the approximate IRR?", 14.87, "%", "IRR solves 2.0 raised to the one-fifth power minus one. The result is about 14.9%, the standard five-year anchor of roughly 15% for a 2.0x return.", 0.15),
         impact("lbo-5-q9", ["lbo-returns", "lbo-sensitivities"], "interview", "A sponsor invests $350m and exits for $770m. The hold period shortens from five years to four years, with proceeds unchanged.", "Complete the return comparison.", [["moic", "MoIC", 2.2, 0.01], ["irr5", "Five-year IRR (%)", 17.08, 0.2], ["irr4", "Four-year IRR (%)", 21.79, 0.2]], "The $770m proceeds divided by $350m invested produce 2.20x regardless of timing. Receiving that value in four years rather than five raises IRR from about 17.1% to 21.8%."),
@@ -248,25 +275,28 @@ export const lbo: Module = {
       id: "lbo-6", moduleId: "lbo", index: 6, title: "Value creation",
       summary: "Separate operating improvement, deleveraging, and multiple movement in sponsor returns.", difficulty: "advanced",
       questions: [
-        choice("lbo-6-q1", ["lbo-drivers"], "advanced", "What are the three standard sources of LBO value creation?", "EBITDA growth, debt paydown, and change in the valuation multiple", [
-          ["Revenue, gross profit, and EBITDA counted as separate sources", "Those metrics describe related operating performance. The standard bridge isolates EBITDA growth as one source."],
-          ["Interest expense, taxes, and fees", "Those items generally reduce cash or returns rather than represent independent value-creation pillars."],
-          ["Purchase price, debt, and sponsor equity", "Those are entry funding mechanics, not the changes that create value during ownership."],
+        choice("lbo-6-q1", ["lbo-drivers"], "advanced", "What are the three standard sources of LBO value creation?", "EBITDA growth, debt paydown, and change in the valuation multiple", 3, [
+          ["Revenue growth, margin expansion, and EBITDA growth", "Revenue and margin drive EBITDA, so this counts one source three times and leaves out debt paydown and the multiple."],
+          ["EBITDA growth, the interest tax shield, and transaction fees", "The tax shield shows up through cash flow and debt paydown, and fees reduce returns rather than create value."],
+          ["Debt paydown, dividend recapitalizations, and multiple expansion", "A recap returns cash early and lifts IRR, but it is financing, not value creation. EBITDA growth is missing."],
         ], "The standard attribution separates growth in the earnings base, reduction of debt claims, and movement in the market multiple. This framework shows which returns came from operations, cash generation, or valuation risk."),
         numeric("lbo-6-q2", ["lbo-drivers"], "advanced", "EBITDA grows from $84m at entry to $117.6m at exit, while the valuation multiple stays at 8.0x.", "How much enterprise value is created by EBITDA growth?", 268.8, "$m", "EBITDA increases by $33.6m. At a constant 8.0x multiple, that growth adds $268.8m of enterprise value, isolating operating improvement from multiple movement."),
-        choice("lbo-6-q3", ["lbo-drivers", "lbo-sensitivities"], "advanced", "Why is underwriting material multiple expansion often considered aggressive?", "The exit multiple depends heavily on future market conditions outside the sponsor's control", [
-          ["A higher exit multiple always lowers enterprise value", "Enterprise value rises when the same EBITDA is valued at a higher multiple."],
-          ["Sponsors are prohibited from selling above their entry multiple", "No such restriction exists. The concern is forecasting discipline, not legality."],
-          ["Multiple expansion prevents EBITDA growth", "Operating growth and valuation changes can occur together, although they should be analyzed separately."],
+        choice("lbo-6-q3", ["lbo-drivers", "lbo-sensitivities"], "advanced", "Why is underwriting material multiple expansion often considered aggressive?", "The exit multiple depends on market conditions the sponsor can't control", 1, [
+          ["Credit agreements cap the exit multiple at the entry multiple", "Credit agreements don't constrain the sale price. The concern is forecasting discipline."],
+          ["Gains from multiple expansion are taxed more heavily than operating gains", "Exit proceeds are taxed the same whatever drove them. The issue is that multiples are hard to forecast."],
+          ["Multiple expansion usually happens only when EBITDA is declining", "Multiples and EBITDA can rise together. They're analyzed separately because the multiple depends on markets."],
         ], "A sponsor can influence operations and capital allocation more directly than market valuation. A prudent base case usually assumes a flat or lower exit multiple and treats expansion as upside rather than required performance."),
         numeric("lbo-6-q4", ["lbo-drivers"], "advanced", "Enterprise value remains $900m while net debt falls from $480m to $300m.", "How much equity value is created solely through deleveraging?", 180, "$m", "With enterprise value unchanged, each dollar of net debt reduction becomes an additional dollar of equity value. The $180m decline in net debt therefore creates $180m for equity owners."),
-        multi("lbo-6-q5", ["lbo-drivers", "lbo-operating-model"], "advanced", "Which initiatives can increase EBITDA without relying on a higher exit multiple?", ["Raise price while retaining customers", "Improve procurement and reduce unit costs", "Grow volume using existing capacity"], [
-          ["Assume public-market multiples rise", "A market rerating changes the valuation multiple, not the operating EBITDA produced by the company."],
-        ], "Pricing, cost improvement, and efficient volume growth can expand operating profit. They create value through the earnings base, whereas market multiple movement is a separate and less controllable return driver."),
-        choice("lbo-6-q6", ["lbo-drivers", "lbo-sensitivities"], "advanced", "Why might an investment committee use a lower exit multiple than the entry multiple?", "It tests whether operating growth and deleveraging can still support acceptable returns", [
-          ["It guarantees the sponsor will receive a higher sale price", "A lower multiple reduces sale value for a given EBITDA and therefore makes the return case harder."],
-          ["It removes the need to forecast exit EBITDA", "Enterprise value still requires an earnings base, so EBITDA remains essential to the exit calculation."],
-          ["It makes remaining debt irrelevant", "Net debt must still be deducted from enterprise value to determine sponsor proceeds."],
+        multi("lbo-6-q5", ["lbo-drivers", "lbo-operating-model"], "advanced", "Which initiatives can increase EBITDA without relying on a higher exit multiple?", [
+          [false, "Refinance debt at a lower interest rate", "Lower interest raises net income and cash flow, but interest sits below EBITDA, so EBITDA is unchanged."],
+          [true, "Raise price while retaining customers"],
+          [true, "Improve procurement and reduce unit costs"],
+          [false, "Assume public-market multiples rise", "A market rerating changes the valuation multiple, not the operating EBITDA the company produces."],
+        ], "Pricing and cost improvements raise operating profit. A market rerating changes the multiple rather than EBITDA, and cheaper debt lowers interest, which sits below EBITDA."),
+        choice("lbo-6-q6", ["lbo-drivers", "lbo-sensitivities"], "advanced", "Why might an investment committee use a lower exit multiple than the entry multiple?", "It tests whether operating growth and paydown alone deliver the return", 2, [
+          ["Accounting rules require exit value to be modeled below the purchase price", "No such rule exists. A lower multiple is a conservative assumption, not a requirement."],
+          ["A lower multiple raises IRR by reducing the taxes paid at exit", "A lower multiple reduces sale proceeds and returns. It is used to stress the case, not to improve it."],
+          ["Exit EBITDA is usually overstated, and the lower multiple corrects for it", "If EBITDA is overstated, fix the EBITDA forecast. The multiple assumption tests valuation risk separately."],
         ], "Multiple compression is a disciplined downside assumption that reduces dependence on favorable markets. If returns still work, the case is supported by company performance and cash conversion rather than a rerating."),
         impact("lbo-6-q7", ["lbo-drivers"], "advanced", "Entry EBITDA is $100m at 9.0x. Exit EBITDA is $125m at 10.0x, and net debt declines by $140m.", "Complete the value-creation attribution.", [["growth", "Value from EBITDA growth at entry multiple ($m)", 225], ["multiple", "Value from multiple expansion on exit EBITDA ($m)", 125], ["debt", "Value from debt paydown ($m)", 140]], "EBITDA growth contributes $25m times 9.0x, or $225m. Applying the extra 1.0x turn to $125m of exit EBITDA adds $125m, and deleveraging adds another $140m to equity value."),
         numeric("lbo-6-q8", ["lbo-drivers", "lbo-sensitivities"], "advanced", "Exit EBITDA is $130m, exit net debt is $310m, and the sponsor needs $860m of exit equity value.", "What exit multiple is required?", 9, "x", "Required enterprise value is $860m of equity plus $310m of net debt, or $1,170m. Dividing by $130m of EBITDA produces a required 9.0x exit multiple."),
@@ -281,24 +311,27 @@ export const lbo: Module = {
       id: "lbo-7", moduleId: "lbo", index: 7, title: "Downside and credit protection",
       summary: "Stress operating performance, financing costs, liquidity, and covenant headroom.", difficulty: "advanced",
       questions: [
-        choice("lbo-7-q1", ["lbo-sensitivities", "lbo-covenants"], "advanced", "What is the purpose of an LBO downside case?", "Test whether liquidity and debt service remain viable when key assumptions underperform", [
-          ["Prove that the sponsor's base case is guaranteed", "A downside case challenges the base case and exposes risk; it cannot guarantee an investment outcome."],
-          ["Maximize the exit multiple until target returns are reached", "Raising the exit multiple hides downside rather than testing resilience."],
-          ["Remove all debt so credit metrics no longer matter", "The exercise evaluates the proposed financing under stress rather than replacing it with an unlevered case."],
+        choice("lbo-7-q1", ["lbo-sensitivities", "lbo-covenants"], "advanced", "What is the purpose of an LBO downside case?", "Test whether liquidity and debt service hold up when key assumptions miss", 2, [
+          ["Estimate the sponsor's most likely return across a range of scenarios", "The most likely outcome is the base case. The downside deliberately models underperformance to test resilience."],
+          ["Replace the base case once the deal has closed and actual results arrive", "The downside sits alongside the base case. It doesn't replace it after closing."],
+          ["Find how far the exit multiple can rise before returns stop improving", "That's an upside sensitivity. The downside lowers assumptions to see whether the company can still service its debt."],
         ], "A useful downside lowers operational and valuation assumptions while testing interest coverage, minimum cash, covenant compliance, and debt maturity. It reveals whether the company has time and flexibility to recover."),
         numeric("lbo-7-q2", ["lbo-sensitivities"], "advanced", "Exit EBITDA is $112m. The exit multiple falls from 9.0x to 7.5x.", "How much exit enterprise value is lost?", 168, "$m", "The multiple declines by 1.5x. Multiplying that change by $112m of exit EBITDA gives a $168m decline in enterprise value before considering any debt change."),
-        multi("lbo-7-q3", ["lbo-sensitivities", "lbo-covenants"], "advanced", "Which assumptions belong in a credible LBO downside case?", ["Lower revenue growth", "Margin compression", "Higher borrowing costs", "A lower exit multiple"], [
-          ["Automatic debt forgiveness by lenders", "Debt forgiveness is a restructuring outcome, not a normal underwriting assumption for an operating downside case."],
-        ], "A credible downside combines pressure on operations, financing, and valuation rather than changing only one favorable input. The resulting cash flow and covenant profile shows whether the capital structure can survive stress."),
+        multi("lbo-7-q3", ["lbo-sensitivities", "lbo-covenants"], "advanced", "Which assumptions belong in a credible LBO downside case?", [
+          [true, "Margin compression"],
+          [true, "Higher borrowing costs on floating-rate debt"],
+          [false, "A higher exit multiple to offset weaker EBITDA", "Offsetting weak operations with a richer multiple hides the downside instead of testing it."],
+          [true, "A lower exit multiple"],
+        ], "A credible downside puts pressure on operations, financing, and valuation together. Offsetting weaker results with a higher exit multiple would mask the stress the case is meant to reveal."),
         numeric("lbo-7-q4", ["lbo-debt", "lbo-sensitivities"], "advanced", "Average floating-rate debt is $325m and the reference rate rises by 150 basis points with no hedge.", "How much additional annual cash interest is incurred?", 4.875, "$m", "A 150-basis-point increase equals 1.5%. Multiplying 1.5% by $325m of floating-rate debt produces $4.875m of additional annual cash interest and reduces repayment capacity equally."),
-        choice("lbo-7-q5", ["lbo-debt", "lbo-covenants"], "advanced", "What usually happens to an optional cash sweep when downside performance consumes all excess cash?", "Optional repayment falls or disappears, leaving more debt outstanding", [
-          ["Mandatory amortization automatically becomes a sponsor dividend", "Contractual amortization remains owed, while dividends are separate and usually more restricted under stress."],
-          ["Debt is treated as repaid even without cash", "A model cannot reduce principal without a repayment, refinancing, conversion, or negotiated forgiveness."],
-          ["Interest expense becomes zero because EBITDA declined", "Interest remains due on outstanding debt and can become more burdensome as EBITDA falls."],
+        choice("lbo-7-q5", ["lbo-debt", "lbo-covenants"], "advanced", "What usually happens to an optional cash sweep when downside performance consumes all excess cash?", "Optional repayment falls or stops, so more debt remains", 1, [
+          ["The company draws its revolver to keep the sweep on schedule", "Companies don't borrow to fund an optional sweep. The sweep simply falls with excess cash."],
+          ["Mandatory amortization is deferred until the sweep can resume", "Scheduled amortization remains due. Deferring it would require a lender amendment."],
+          ["The sweep percentage steps up to keep leverage on target", "A higher percentage of zero excess cash is still zero. Sweep step-downs are usually tied to lower leverage, not higher."],
         ], "The sweep is funded only from cash left after operating needs and contractual payments. If downside consumes that cash, deleveraging slows, future interest stays higher, and exit equity value is lower."),
         numeric("lbo-7-q6", ["lbo-covenants"], "advanced", "A maximum leverage covenant is 6.0x and projected net debt is $510m.", "What minimum EBITDA is required for compliance?", 85, "$m", "The covenant requires net debt divided by EBITDA to stay at or below 6.0x. Dividing $510m by 6.0x gives $85m of minimum EBITDA, before allowing any practical headroom."),
         impact("lbo-7-q7", ["lbo-sensitivities", "lbo-debt"], "advanced", "Base EBITDA is $120m and cash flow before principal is $42m. Downside EBITDA is 15% lower, and every dollar of EBITDA loss reduces cash flow equally.", "Complete the downside cash-flow effect.", [["ebitda", "Downside EBITDA ($m)", 102], ["fcf", "Downside cash flow before principal ($m)", 24], ["lostpaydown", "Debt paydown lost ($m)", 18]], "A 15% decline reduces EBITDA by $18m to $102m. With other items fixed, cash flow before principal also falls by $18m to $24m, leaving $18m more debt outstanding than in the base case."),
-        order("lbo-7-q8", ["lbo-covenants"], "advanced", "Order the steps for diagnosing a projected liquidity shortfall.", ["Confirm the timing and size of the cash deficit", "Check revolver availability and covenant capacity", "Identify controllable operating and capital-spending actions", "Evaluate sponsor equity or lender amendments", "Model the revised debt and return outcomes"], "A shortfall must first be measured before available liquidity and corrective actions are assessed. Each response changes debt balances, covenants, and sponsor returns, so the model must be rerun rather than patched with an unexplained cash plug."),
+        order("lbo-7-q8", ["lbo-covenants"], "advanced", "Order the steps for diagnosing a projected liquidity shortfall.", ["Confirm the timing and size of the cash deficit", "Identify internal levers: revolver capacity and operating or capex cuts", "If those fall short, evaluate sponsor equity or a lender amendment", "Rerun the debt schedule, covenants, and returns with the chosen fix"], "Measure the shortfall first, then use the company's own levers before turning to the sponsor or lenders. Whatever fix is chosen changes debt, covenants, and returns, so the model is rerun rather than patched with a cash plug."),
         numeric("lbo-7-q9", ["lbo-covenants", "lbo-sensitivities"], "interview", "Downside EBITDA is $78m and the sponsor wants 0.5x of headroom below a 6.0x maximum leverage covenant.", "What is the maximum net debt consistent with that headroom?", 429, "$m", "A 0.5x cushion implies operating at 5.5x rather than the 6.0x limit. Multiplying $78m of downside EBITDA by 5.5x gives $429m of maximum net debt."),
         model("lbo-7-q10", ["lbo-sensitivities", "lbo-covenants", "lbo-returns"], "interview", "A base case exits at $125m of EBITDA, 9.0x, and $300m of debt. The downside uses $105m of EBITDA, 8.0x, and $360m of debt. Entry equity is $400m.", "Complete the base and downside return model.", [
           { id: "base", title: "Base case", lines: [{ id: "baseev", label: "Exit enterprise value", response: "value", answer: 1125 }, { id: "baseeq", label: "Exit equity value", response: "value", answer: 825 }, { id: "basemoic", label: "MoIC", response: "value", answer: 2.06, tolerance: 0.01, unit: "x" }] },
@@ -310,28 +343,31 @@ export const lbo: Module = {
       id: "lbo-8", moduleId: "lbo", index: 8, title: "Sponsor actions",
       summary: "Evaluate recapitalizations, rollover equity, PIK debt, and add-on acquisitions.", difficulty: "advanced",
       questions: [
-        choice("lbo-8-q1", ["lbo-sponsor-actions"], "advanced", "What is a dividend recapitalization?", "The company raises incremental debt and distributes proceeds to equity owners", [
-          ["The sponsor contributes new equity to repay all debt", "That is an equity cure or deleveraging contribution, the opposite cash direction from a dividend recap."],
-          ["The company converts every dividend into revenue", "A shareholder distribution does not create operating revenue or EBITDA."],
-          ["Lenders waive principal without receiving consideration", "A recap normally adds borrowing under negotiated capacity rather than forgiving existing claims."],
+        choice("lbo-8-q1", ["lbo-sponsor-actions"], "advanced", "What is a dividend recapitalization?", "The company borrows new debt and pays the proceeds to shareholders", 0, [
+          ["The sponsor injects equity to repay debt ahead of a refinancing", "That is an equity contribution, the opposite cash direction from a dividend recap."],
+          ["The company sells a division and distributes the sale proceeds", "That is a special dividend funded by an asset sale. A recap is funded with new debt."],
+          ["Existing debt is swapped for preferred equity to cut cash interest", "That is a debt-for-equity exchange, typically in distress. A dividend recap adds debt and pays cash out."],
         ], "A dividend recap lets the sponsor realize cash before exit by adding debt to the company. It can improve IRR and reduce capital at risk, but it also increases interest, leverage, and downside exposure."),
         numeric("lbo-8-q2", ["lbo-sponsor-actions", "lbo-debt"], "advanced", "A company can support 5.5x leverage on $100m of EBITDA and currently has $430m of debt.", "How much incremental debt capacity is available for a recap?", 120, "$m", "Maximum debt at 5.5x is $550m. Subtracting the existing $430m balance leaves $120m of incremental capacity before fees, minimum liquidity, or lender restrictions."),
-        choice("lbo-8-q3", ["lbo-debt", "lbo-sponsor-actions"], "advanced", "How does payment-in-kind interest differ from cash interest?", "PIK interest accrues to principal instead of using current-period cash", [
-          ["PIK interest permanently eliminates the lender's return", "PIK defers payment by increasing the claim, so the lender still earns the contracted return."],
-          ["PIK interest reduces debt principal each period", "Capitalized interest increases principal and therefore raises the amount owed at maturity or exit."],
-          ["PIK interest is an equity dividend", "It is a debt financing cost that accrues to the lender, not a distribution to shareholders."],
+        choice("lbo-8-q3", ["lbo-debt", "lbo-sponsor-actions"], "advanced", "How does payment-in-kind interest differ from cash interest?", "PIK interest accrues to principal instead of being paid in cash", 3, [
+          ["PIK interest is paid in the sponsor's shares rather than company cash", "Paying lenders in shares would be equity. PIK interest is paid by increasing the debt itself."],
+          ["PIK interest carries a lower rate because it is paid later", "PIK debt usually carries a higher rate, since lenders wait longer and take more risk."],
+          ["PIK interest is paid in cash, but only once a year instead of quarterly", "Payment frequency isn't the difference. PIK interest isn't paid in cash until maturity or repayment."],
         ], "PIK interest preserves near-term liquidity because no cash coupon is paid, but the unpaid amount compounds into debt. That trade can help cash flow today while reducing exit equity value later."),
-        multi("lbo-8-q4", ["lbo-sponsor-actions", "lbo-sources-uses"], "advanced", "What are common effects of management rollover equity?", ["It reduces the new cash purchase funding need", "It aligns management with post-close equity value", "It leaves management owning part of the new company"], [
-          ["It guarantees management a return regardless of exit value", "Rollover equity remains at risk and receives value only according to its place in the new equity structure."],
-        ], "Rollover converts part of the seller or management proceeds into ownership of the acquired company. It lowers immediate cash funding and creates alignment, while the rolled value remains exposed to investment performance."),
+        multi("lbo-8-q4", ["lbo-sponsor-actions", "lbo-sources-uses"], "advanced", "What are common effects of management rollover equity?", [
+          [true, "It reduces the new cash funding needed"],
+          [false, "It guarantees management a fixed return", "Rollover equity remains at risk and receives value only according to its place in the equity structure."],
+          [false, "It is repaid ahead of sponsor equity at exit", "Rollover is usually common equity alongside the sponsor's, sharing pro rata rather than ranking ahead of it."],
+          [true, "It aligns management with post-close equity value"],
+        ], "Rollover converts part of management's proceeds into equity in the new company. It reduces the cash needed and aligns incentives, but it ranks alongside the sponsor's common equity and remains at risk."),
         numeric("lbo-8-q5", ["lbo-sponsor-actions", "lbo-drivers"], "advanced", "A platform with $80m of EBITDA buys a $20m EBITDA add-on for 6.0x. The combined company is valued at 8.0x before synergies.", "How much gross multiple-arbitrage value is created?", 40, "$m", "The add-on costs $120m but contributes $160m of value at the platform's 8.0x multiple. The $40m difference is gross multiple arbitrage before fees, financing costs, and execution risk."),
-        choice("lbo-8-q6", ["lbo-sponsor-actions", "lbo-operating-model"], "advanced", "Why can an interest tax shield improve LBO cash flow?", "Deductible interest lowers taxable income and cash taxes", [
-          ["Interest is added to revenue before taxes", "Interest is a financing expense below operating profit, not revenue."],
-          ["Every jurisdiction permits unlimited interest deductions", "Interest deductibility is often limited, so a model must reflect the applicable tax rules."],
-          ["The tax shield removes the obligation to pay interest", "The company still pays cash interest; the shield only reduces part of the associated tax burden."],
+        choice("lbo-8-q6", ["lbo-sponsor-actions", "lbo-operating-model"], "advanced", "Why can an interest tax shield improve LBO cash flow?", "Interest is deductible, which lowers taxable income and cash taxes", 1, [
+          ["Interest is excluded from EBITDA, so it reduces the tax base used by lenders", "EBITDA is an operating measure, not a tax base. The shield comes from deducting interest below EBIT."],
+          ["Interest payments reduce the purchase price for tax purposes", "Tax basis depends on the deal structure, not interest. The shield comes from deducting interest each year."],
+          ["Interest deductions are unlimited, so enough leverage cuts taxes to zero", "Many jurisdictions cap deductible interest, and a company can't deduct more than its taxable income supports."],
         ], "Deductible interest reduces taxable income, so the government effectively bears part of the financing cost through lower taxes. The benefit is limited by tax capacity and interest-deduction rules."),
         impact("lbo-8-q7", ["lbo-sponsor-actions", "lbo-returns"], "advanced", "A sponsor invested $400m. It receives a $100m recap dividend in year two and $700m at exit.", "Complete the sponsor cash return summary.", [["proceeds", "Total sponsor proceeds ($m)", 800], ["moic", "Gross MoIC", 2, 0.01], ["remaining", "Capital not yet returned after recap ($m)", 300]], "The sponsor receives $100m during ownership and $700m at exit, for $800m of total proceeds and 2.0x MoIC. The recap returns one quarter of the original check before exit, leaving $300m unrecovered at that point."),
-        order("lbo-8-q8", ["lbo-sponsor-actions"], "advanced", "Order the core steps in evaluating an add-on acquisition.", ["Value the add-on on a standalone basis", "Determine purchase funding and incremental debt", "Combine operating forecasts and quantify synergies", "Recalculate leverage and covenant compliance", "Measure the effect on sponsor returns"], "An add-on must first be priced and financed, then integrated into the operating and debt cases. Only after leverage and synergies are modeled can the sponsor determine whether the acquisition is accretive to returns."),
+        order("lbo-8-q8", ["lbo-sponsor-actions"], "advanced", "Order the core steps in evaluating an add-on acquisition.", ["Value the add-on on a standalone basis", "Combine the operating forecasts and quantify synergies", "Size incremental debt against combined EBITDA and set the equity funding", "Rerun the debt schedule and check covenant compliance", "Measure the effect on sponsor returns"], "Price the add-on on its own first, then combine it with the platform. Debt is sized on combined EBITDA, the debt schedule and covenants are rerun, and only then can you measure whether the deal improves sponsor returns."),
         numeric("lbo-8-q9", ["lbo-sponsor-actions", "lbo-returns"], "interview", "Management owns 8% of common equity at exit. Total common equity proceeds are $925m.", "How much does management receive before any special waterfall terms?", 74, "$m", "With a simple pro rata common-equity split, management receives 8% of $925m, or $74m. A real model may then apply vesting, dilution, preferred returns, or other waterfall provisions."),
         model("lbo-8-q10", ["lbo-sponsor-actions", "lbo-debt", "lbo-returns"], "interview", "A sponsor invests $500m. In year three, the company raises $140m of debt, pays $8m of fees, and distributes the balance. At exit, equity proceeds are $760m.", "Complete the dividend recap return model.", [
           { id: "recap", title: "Recapitalization", lines: [{ id: "grossdebt", label: "Incremental debt", response: "value", answer: 140 }, { id: "dividend", label: "Sponsor dividend", response: "value", answer: 132 }] },
@@ -347,14 +383,17 @@ export const lbo: Module = {
         numeric("lbo-9-q2", ["lbo-debt"], "interview", "The transaction supports 4.5x debt on $75m of entry EBITDA.", "How much debt funds the acquisition?", 337.5, "$m", "Debt capacity equals the 4.5x leverage multiple times $75m of EBITDA. The resulting $337.5m is a source of funds and the opening principal balance before repayment."),
         numeric("lbo-9-q3", ["lbo-sources-uses"], "interview", "Entry enterprise value is $600m, debt is $337.5m, and fees are $17.5m. Ignore cash and rollover.", "What sponsor equity is invested?", 280, "$m", "Total uses are $617.5m after fees. Subtracting $337.5m of debt leaves a $280m sponsor equity check, which becomes the denominator for return calculations."),
         numeric("lbo-9-q4", ["lbo-operating-model"], "interview", "Entry EBITDA is $75m and grows by 8% annually for four years.", "What is exit EBITDA?", 102.04, "$m", "Compounding $75m at 8% for four years gives approximately $102.0m. The calculation is $75m times 1.08 to the fourth power, not a simple 32% addition without compounding.", 0.1),
-        choice("lbo-9-q5", ["lbo-mechanics", "lbo-returns"], "interview", "What is the fastest reliable sequence for a verbal paper LBO?", "Entry enterprise value, opening debt, sponsor equity, exit enterprise value, exit debt, then returns", [
-          ["IRR first, followed by any numbers needed to justify it", "IRR is an output and cannot be supported until entry investment, exit proceeds, and timing are known."],
-          ["Exit multiple first, then ignore entry capitalization", "Returns require both entry equity and exit equity, so entry funding cannot be skipped."],
-          ["Revenue growth only, because debt does not affect equity returns", "Debt funding and repayment are central to an LBO and directly change sponsor proceeds."],
+        choice("lbo-9-q5", ["lbo-mechanics", "lbo-returns"], "interview", "What is the fastest reliable sequence for a verbal paper LBO?", "Entry EV, entry debt, sponsor equity, exit EV, exit debt, then returns", 0, [
+          ["Exit EV first, then work backward to the entry equity check", "Working backward suits a target-return question, but a standard paper LBO starts at entry so the equity check is known first."],
+          ["Entry EV, exit EV, then subtract total debt paid down to get returns", "Paydown alone doesn't give exit equity. You need exit debt to bridge EV to equity, and entry equity as the denominator."],
+          ["IRR first, then fill in the inputs needed to support it", "IRR is an output. It can't be supported until entry investment, exit proceeds, and timing are known."],
         ], "A disciplined sequence prevents missing a bridge or mixing enterprise and equity values. State each calculation clearly, keep units consistent, and finish by checking whether the return is plausible."),
-        multi("lbo-9-q6", ["lbo-sensitivities", "lbo-returns"], "interview", "Which assumptions should you mention after solving a paper LBO base case?", ["Exit multiple sensitivity", "Debt-paydown sensitivity", "Operating downside", "Hold-period effect"], [
-          ["A guarantee that all assumptions will occur", "An underwriting case is a forecast with risks, not a promise that operations, markets, or timing will match the model."],
-        ], "Strong interview answers move from arithmetic to judgment. Calling out valuation, cash conversion, operating performance, and timing demonstrates that the candidate understands what actually drives sponsor outcomes."),
+        multi("lbo-9-q6", ["lbo-sensitivities", "lbo-returns"], "interview", "Which assumptions should you mention after solving a paper LBO base case?", [
+          [true, "Exit multiple sensitivity"],
+          [false, "The seller's original purchase price", "The seller's historical cost has no bearing on your returns. Focus on what drives exit value and timing."],
+          [true, "Operating downside"],
+          [true, "Hold-period effect on IRR"],
+        ], "Strong answers move from arithmetic to judgment. Valuation, operating performance, and timing drive the result, so they are the sensitivities to call out. The seller's historical cost has no bearing on your return."),
         impact("lbo-9-q7", ["lbo-debt", "lbo-operating-model"], "interview", "Opening debt is $337.5m. The company generates $35m, $42m, $48m, and $55m of annual cash available for repayment.", "Complete the four-year debt bridge.", [["paydown", "Cumulative debt paydown ($m)", 180], ["exitdebt", "Exit debt ($m)", 157.5], ["debtpercent", "Percent of opening debt repaid", 53.33, 0.05]], "The four annual cash amounts total $180m of repayment. Debt falls from $337.5m to $157.5m, meaning the company retires about 53.3% of its opening principal during the hold."),
         numeric("lbo-9-q8", ["lbo-returns"], "interview", "Exit EBITDA is $102.04m, the exit multiple is 8.0x, and exit debt is $157.5m.", "How much equity value remains for the sponsor at exit?", 658.82, "$m", "Exit enterprise value is approximately $816.32m. Subtracting $157.5m of remaining debt leaves about $658.82m of equity proceeds for the sponsor and any other equity holders.", 0.1),
         numeric("lbo-9-q9", ["lbo-returns"], "interview", "The sponsor invests $280m and receives $658.82m after four years with no interim distributions.", "What gross multiple does the sponsor earn?", 2.35, "x", "Dividing $658.82m of exit proceeds by the $280m investment gives approximately 2.35x. That multiple over four years implies an annualized return comfortably above 20%.", 0.01),
@@ -368,20 +407,23 @@ export const lbo: Module = {
       id: "lbo-10", moduleId: "lbo", index: 10, title: "Integrated LBO models",
       summary: "Link operating projections, debt schedules, returns, and downside in grouped interview models.", difficulty: "interview",
       questions: [
-        choice("lbo-10-q1", ["lbo-mechanics", "lbo-operating-model"], "interview", "Which dependency order best supports an integrated LBO model?", "Operating assumptions feed cash flow, cash flow feeds debt repayment, and ending debt feeds sponsor returns", [
-          ["Sponsor returns determine revenue, which then determines debt", "Returns are outputs of operating and financing assumptions rather than inputs that set company revenue."],
-          ["Exit equity is calculated before exit enterprise value", "Enterprise value must be established before subtracting net debt to reach equity value."],
-          ["Debt repayment is fixed without reference to available cash", "Optional repayment depends on cash generation, minimum liquidity, and tranche terms."],
+        choice("lbo-10-q1", ["lbo-mechanics", "lbo-operating-model"], "interview", "Which dependency order best supports an integrated LBO model?", "Operations drive cash flow, which drives paydown, which drives returns", 2, [
+          ["Debt schedule first, then operations, since interest sets the margins", "Interest sits below EBITDA and doesn't set operating margins. Operations come first."],
+          ["Returns first, then back-solve revenue to hit the target IRR", "Returns are outputs of operating and financing assumptions, not inputs that set revenue."],
+          ["Operations drive returns directly, with debt as a separate side schedule", "Ending debt is subtracted from exit EV to get equity, so the debt schedule sits between operations and returns."],
         ], "A linked model follows economic causality from operations through cash generation and financing to equity proceeds. Preserving that order prevents hardcoded returns and unsupported debt balances."),
         numeric("lbo-10-q2", ["lbo-operating-model", "lbo-debt"], "interview", "EBITDA is $150m, depreciation is $20m, cash interest is $45m, and the tax rate is 25%.", "What are cash taxes if taxable income is EBIT less interest?", 21.25, "$m", "EBIT is $130m after depreciation, and taxable income is $85m after cash interest. Applying a 25% tax rate produces $21.25m of cash taxes before other tax adjustments."),
-        multi("lbo-10-q3", ["lbo-mechanics", "lbo-covenants"], "interview", "Which checks help validate an integrated LBO model?", ["Sources equal uses", "Debt never falls below zero", "Cash respects the minimum balance", "Exit equity equals enterprise value less net debt"], [
-          ["Sponsor IRR is hardcoded to the target return", "Hardcoding the desired output hides errors. IRR must be calculated from actual modeled contributions and distributions."],
-        ], "These checks reconcile transaction funding, liquidity, debt mechanics, and the exit bridge. A model can calculate without errors and still be economically wrong, so explicit balance and boundary checks are essential."),
+        multi("lbo-10-q3", ["lbo-mechanics", "lbo-covenants"], "interview", "Which checks help validate an integrated LBO model?", [
+          [false, "Sponsor IRR is hardcoded to the target return", "Hardcoding the desired output hides errors. IRR must be calculated from modeled contributions and distributions."],
+          [true, "Sources equal uses"],
+          [false, "Net income equals free cash flow each year", "Net income and FCF differ by D&A, capex, working capital, and other items, so they shouldn't match."],
+          [true, "Debt never falls below zero"],
+        ], "These checks reconcile transaction funding and debt mechanics. A model can calculate without errors and still be wrong, so explicit balance and boundary checks are essential. Net income and FCF differ by design, and a hardcoded IRR hides errors."),
         numeric("lbo-10-q4", ["lbo-debt", "lbo-covenants"], "interview", "Beginning cash is $12m, minimum cash is $10m, and pre-financing cash flow is negative $27m.", "How much revolver must be drawn to finish at minimum cash?", 25, "$m", "Without financing, cash would fall from $12m to negative $15m. Drawing $25m restores ending cash to the required $10m minimum and increases revolver debt by the same amount."),
-        choice("lbo-10-q5", ["lbo-debt", "lbo-operating-model"], "interview", "What creates the common interest-cash-sweep circularity in an LBO model?", "Interest depends on debt, while debt repayment depends on cash flow after interest", [
-          ["Revenue depends directly on the sponsor's exit multiple", "Revenue is an operating input and does not mathematically depend on the terminal valuation multiple."],
-          ["Entry enterprise value must equal exit enterprise value", "No such equality is required, and it is unrelated to the debt-interest feedback loop."],
-          ["Taxes are always zero when a company has debt", "Interest may reduce taxable income, but taxes can remain positive and do not vanish automatically."],
+        choice("lbo-10-q5", ["lbo-debt", "lbo-operating-model"], "interview", "What creates the common interest-cash-sweep circularity in an LBO model?", "Interest depends on debt; paydown depends on cash after interest", 3, [
+          ["Taxes depend on interest, and interest depends on the tax rate", "Interest depends on the debt balance and rate, not on taxes. The loop runs through debt repayment."],
+          ["Exit value depends on debt, and debt depends on the exit multiple", "Annual debt repayment doesn't depend on the exit multiple. The loop sits within each year's cash flow."],
+          ["Revenue depends on capex, and capex is set as a percent of revenue", "In a standard model capex follows revenue, but revenue isn't driven by capex, so no loop forms."],
         ], "Using average debt makes interest depend partly on ending debt, while ending debt depends on cash available after interest. Iteration, a circularity switch, or a simplified beginning-balance convention can resolve the loop."),
         numeric("lbo-10-q6", ["lbo-debt", "lbo-returns"], "interview", "Opening debt is $540m. Cumulative mandatory amortization is $45m, cash sweeps total $155m, and PIK interest adds $25m.", "What is exit debt?", 365, "$m", "Subtracting $200m of total repayments from $540m gives $340m, then adding $25m of capitalized PIK interest produces $365m of exit debt. PIK preserves cash but remains a claim on equity."),
         model("lbo-10-q7", ["lbo-operating-model", "lbo-debt"], "interview", "Revenue is $800m at a 22% EBITDA margin. D&A is $24m, cash interest is $52m, the tax rate is 25%, capex is $30m, and working capital uses $8m.", "Complete the integrated operating and cash-flow model.", [
@@ -404,3 +446,108 @@ export const lbo: Module = {
     },
   ],
 };
+
+const LBO_HINTS: Record<string, string> = {
+  "lbo-1-q1": "Think about who ends up owning the company and whose cash flow pays back the borrowing.",
+  "lbo-1-q2": "Compare the size of the equity check with and without debt for the same purchase price.",
+  "lbo-1-q3": "Lenders care about steady cash generation and limited reinvestment needs.",
+  "lbo-1-q4": "Debt service doesn't fall when earnings do.",
+  "lbo-1-q5": "You can't fund a deal before knowing its price, and free cash flow depends on the interest you owe.",
+  "lbo-1-q6": "Enterprise value equals the purchase multiple times EBITDA.",
+  "lbo-1-q7": "Sponsor equity fills whatever the debt doesn't cover.",
+  "lbo-1-q8": "Exit equity is exit EV less net debt. MoIC is exit equity divided by the equity invested.",
+  "lbo-1-q9": "Divide EBITDA by cash interest.",
+  "lbo-1-q10": "Debt is unchanged, so the entire drop in enterprise value lands on the equity.",
+  "lbo-2-q1": "Uses are where the money goes; sources are where it comes from.",
+  "lbo-2-q2": "Cash the business doesn't need to operate can help pay for the deal.",
+  "lbo-2-q3": "Bridge from enterprise value to equity value: subtract debt, add cash.",
+  "lbo-2-q4": "Add up everything the transaction has to pay for.",
+  "lbo-2-q5": "Lenders and rolling owners commit their amounts first.",
+  "lbo-2-q6": "Ask whether each item brings money into the deal or spends it.",
+  "lbo-2-q7": "Subtract every non-sponsor source from total uses.",
+  "lbo-2-q8": "Sum the non-sponsor sources, then divide the remaining plug by total uses.",
+  "lbo-2-q9": "Higher uses raise the check and more debt lowers it. Net the two changes.",
+  "lbo-2-q10": "Uses are purchase EV plus fees plus cash funded. Equity is uses less debt and rollover.",
+  "lbo-3-q1": "Think about seasonal swings in receivables and inventory.",
+  "lbo-3-q2": "Secured before unsecured, senior before subordinated, equity last.",
+  "lbo-3-q3": "One amount is fixed in the credit agreement; the other moves with how much cash is left over.",
+  "lbo-3-q4": "What improves a lender's recovery if the company defaults?",
+  "lbo-3-q5": "Interest equals the balance times the rate.",
+  "lbo-3-q6": "If debt falls during the year, which balance was outstanding while interest accrued?",
+  "lbo-3-q7": "Both types of repayment reduce principal.",
+  "lbo-3-q8": "Apply the sweep percentage to excess cash, then add mandatory amortization.",
+  "lbo-3-q9": "Start from EBITDA and subtract each cash outflow.",
+  "lbo-3-q10": "Multiply each beginning balance by its own rate, then subtract each tranche's repayment.",
+  "lbo-4-q1": "EBITDA sits above several lines that still require cash.",
+  "lbo-4-q2": "EBITDA equals revenue times the margin.",
+  "lbo-4-q3": "When receivables or inventory grow, cash is tied up rather than collected.",
+  "lbo-4-q4": "Taxes apply to EBIT here, so take out depreciation first.",
+  "lbo-4-q5": "Only real cash outflows reduce cash. Non-cash charges don't.",
+  "lbo-4-q6": "Start from EBITDA and subtract all four cash uses.",
+  "lbo-4-q7": "Compute EBITDA first, then subtract the cash uses below it.",
+  "lbo-4-q8": "Each step needs the output of the one before it.",
+  "lbo-4-q9": "Take out mandatory amortization and the cash you must keep before applying the sweep percentage.",
+  "lbo-4-q10": "Find free cash flow before principal first, then split it between amortization and the sweep.",
+  "lbo-5-q1": "Which metric would change if the same proceeds arrived two years later?",
+  "lbo-5-q2": "Contributions go in the denominator; distributions go in the numerator.",
+  "lbo-5-q3": "Multiply exit EBITDA by the exit multiple.",
+  "lbo-5-q4": "Net debt is debt less cash.",
+  "lbo-5-q5": "The same gain over fewer years means a higher annual rate.",
+  "lbo-5-q6": "Exit equity is EBITDA times the multiple, less net debt. Which changes raise that?",
+  "lbo-5-q7": "MoIC is proceeds divided by invested capital.",
+  "lbo-5-q8": "IRR is MoIC raised to the power of one over the years, minus one.",
+  "lbo-5-q9": "MoIC ignores timing. For IRR, take the root that matches each hold period.",
+  "lbo-5-q10": "Entry equity is EV less entry debt. Exit equity is exit EV less exit debt.",
+  "lbo-6-q1": "Exit equity changes because the earnings base, the multiple, or the debt changes.",
+  "lbo-6-q2": "Multiply the EBITDA increase by the constant multiple.",
+  "lbo-6-q3": "Which part of exit value can the sponsor actually influence?",
+  "lbo-6-q4": "With enterprise value fixed, each dollar of debt repaid moves to equity.",
+  "lbo-6-q5": "The multiple is a market input. EBITDA comes from the business.",
+  "lbo-6-q6": "A lower multiple removes help from the market. What's left to drive returns?",
+  "lbo-6-q7": "Value EBITDA growth at the entry multiple, and value the multiple change on exit EBITDA.",
+  "lbo-6-q8": "Required enterprise value is target equity plus net debt.",
+  "lbo-6-q9": "Work backward: target equity, then enterprise value, then EBITDA.",
+  "lbo-6-q10": "The three effects should add up to the change in equity value.",
+  "lbo-7-q1": "What does the company have to keep paying even if things go wrong?",
+  "lbo-7-q2": "Multiply the change in multiple by exit EBITDA.",
+  "lbo-7-q3": "A credible downside stresses operations, financing, and valuation.",
+  "lbo-7-q4": "150 basis points is 1.5%.",
+  "lbo-7-q5": "The sweep only gets cash that's left after everything else.",
+  "lbo-7-q6": "Minimum EBITDA is net debt divided by maximum leverage.",
+  "lbo-7-q7": "With everything else fixed, cash flow falls dollar for dollar with EBITDA.",
+  "lbo-7-q8": "Measure the gap before fixing it, and use internal options before asking outside parties.",
+  "lbo-7-q9": "Headroom means operating below the covenant level, not at it.",
+  "lbo-7-q10": "Run the same EV-to-equity bridge twice with each case's inputs.",
+  "lbo-8-q1": "Follow the cash: where does it come from, and who receives it?",
+  "lbo-8-q2": "Maximum debt is the leverage multiple times EBITDA. Subtract what's already borrowed.",
+  "lbo-8-q3": "What happens to unpaid interest on a PIK instrument?",
+  "lbo-8-q4": "Rollover equity sits in the same equity as the sponsor's.",
+  "lbo-8-q5": "Compare what the add-on costs with what it's worth at the platform's multiple.",
+  "lbo-8-q6": "Interest is subtracted before taxable income is calculated.",
+  "lbo-8-q7": "Add the recap dividend to the exit proceeds.",
+  "lbo-8-q8": "Debt is sized on the combined business, and returns depend on the resulting debt schedule.",
+  "lbo-8-q9": "Apply management's ownership percentage to total common proceeds.",
+  "lbo-8-q10": "The dividend is the new debt less fees. Total proceeds include both the dividend and the exit.",
+  "lbo-9-q1": "Enterprise value is the multiple times EBITDA.",
+  "lbo-9-q2": "Debt is the leverage multiple times EBITDA.",
+  "lbo-9-q3": "Fees are a use, so they add to the equity check.",
+  "lbo-9-q4": "Compound the growth: multiply by 1.08 four times.",
+  "lbo-9-q5": "Start at entry and finish with returns.",
+  "lbo-9-q6": "Which inputs, if wrong, would move the returns the most?",
+  "lbo-9-q7": "Sum the four annual repayments and subtract them from opening debt.",
+  "lbo-9-q8": "Exit EV is exit EBITDA times the multiple. Then subtract exit debt.",
+  "lbo-9-q9": "MoIC is exit equity divided by the initial equity check.",
+  "lbo-9-q10": "Remember to add fees to the entry equity check.",
+  "lbo-10-q1": "Follow cause and effect from the business to the equity holders.",
+  "lbo-10-q2": "Taxable income is EBIT less interest.",
+  "lbo-10-q3": "A good check catches an error rather than hiding it.",
+  "lbo-10-q4": "Find where cash would end without borrowing, then draw enough to reach the minimum.",
+  "lbo-10-q5": "Trace what interest depends on, and what depends on interest.",
+  "lbo-10-q6": "Repayments reduce debt; PIK interest adds to it.",
+  "lbo-10-q7": "Go from EBITDA to EBIT to taxes, then subtract the cash uses.",
+  "lbo-10-q8": "Follow the waterfall: revolver first, then amortization, then the sweep.",
+  "lbo-10-q9": "Entry equity includes fees. Exit equity is exit EV less exit debt.",
+  "lbo-10-q10": "Run the same bridge for each case, then compare equity values.",
+};
+
+export const lbo: Module = withHints(lboDraft, LBO_HINTS);
