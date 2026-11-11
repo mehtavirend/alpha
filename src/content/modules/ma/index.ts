@@ -301,7 +301,7 @@ export const ma: Module = {
         {
           id: "ma-3-q8", kind: "numeric", concepts: ["ma-consideration"], difficulty: "advanced",
           context: "A $1,500m purchase is funded 40% with stock. The buyer's share price is $50.", prompt: "How many new shares are issued?", answer: 12, unit: "m shares",
-          explanation: "Stock consideration is 40% of $1,500m, or $600m. Dividing $600m by the buyer's $50 share price produces 12m new shares for target shareholders.",
+          explanation: "Stock consideration is 40% of $1,500m, or $600m. Dividing $600m by the buyer's $50 share price produces 12m new shares for target shareholders. The remaining 60% is paid in cash or debt and adds no shares.",
           hint: "Use the buyer's share price, since the buyer issues the shares.",
         },
         {
@@ -1007,13 +1007,13 @@ export const ma: Module = {
         {
           id: "ma-10-q4", kind: "numeric", concepts: ["ma-consideration", "ma-modeling"], difficulty: "advanced",
           context: "Forty percent of the $1,890m equity purchase price is buyer stock. The buyer trades at $48.", prompt: "For the stock portion of the consideration, how many new shares are issued?", answer: 15.75, unit: "m shares",
-          explanation: "Stock consideration is 40% of $1,890m, or $756m. Dividing $756m by the buyer's $48 share price produces 15.75m new shares.",
+          explanation: "Stock consideration is 40% of $1,890m, or $756m. Dividing $756m by the buyer's $48 share price produces 15.75m new shares. The buyer issues them at its own price, so a lower share price means more dilution.",
           hint: "Stock portion divided by the buyer's share price.",
         },
         {
           id: "ma-10-q5", kind: "numeric", concepts: ["ma-consideration", "ma-modeling"], difficulty: "advanced",
           context: "The remaining $1,134m of consideration is debt at 6%. Tax is 25%.", prompt: "What annual after-tax financing cost enters pro forma earnings?", answer: 51.03, unit: "$m",
-          explanation: "Pre-tax interest equals $1,134m times 6%, or $68.04m. After the 25% tax shield, $51.03m of annual after-tax financing cost reduces pro forma earnings.",
+          explanation: "Pre-tax interest equals $1,134m times 6%, or $68.04m. After the 25% tax shield, $51.03m of annual after-tax financing cost reduces pro forma earnings. Interest is tax deductible, so only the after-tax figure is subtracted.",
           hint: "Interest times one minus the tax rate.",
         },
         {
