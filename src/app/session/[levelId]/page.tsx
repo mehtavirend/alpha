@@ -33,6 +33,7 @@ export default async function SessionPage({
 
   // The paywall is enforced here, not only in the UI that links here.
   const session = await auth();
+  if (!session?.user?.email) redirect("/signin");
   const cookieStore = await cookies();
   const plan = resolveEffectivePlan(
     session?.user?.plan ?? "free",

@@ -33,7 +33,7 @@ export const metadata = {
 export default async function HomePage() {
   const session = await auth();
   const signedIn = !!session?.user;
-  const primaryHref = signedIn ? "/learn" : "/signin";
+  const primaryHref = signedIn ? "/learn" : "/signup";
 
   return (
     <div className="min-h-screen">
@@ -382,7 +382,7 @@ function Announcement({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="border-b border-[var(--rule)] bg-[var(--sheet)]">
       <Link
-        href={signedIn ? "/learn" : "/signin"}
+        href={signedIn ? "/learn" : "/signup"}
         className="group mx-auto flex max-w-[1180px] items-center justify-center gap-2.5 px-5 py-2.5 text-[13px] text-[var(--ink-2)] transition-colors hover:text-[var(--ink)] md:px-10"
       >
         <Tag tone="linked">Free</Tag>
@@ -434,7 +434,7 @@ function SiteNav({ signedIn }: { signedIn: boolean }) {
                   Log in
                 </Button>
               </Link>
-              <Link href="/signin">
+              <Link href="/signup">
                 <Button size="sm">Get started</Button>
               </Link>
             </>

@@ -1,117 +1,56 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { signIn, getSession } from "next-auth/react";
 import { Button, Label } from "@/components/ui/primitives";
-import { PasswordForm } from "@/components/auth/PasswordForm";
+import { PasswordForm } from "./PasswordForm";
 
-type Phase = "checking" | "prompt-password" | "failed";
-
-/**
- * Consumes the token from the confirmation email and exchanges it for a
- * session. The token never touches the page's own state beyond this hand-off.
- *
- * An account with no password yet is offered one right here, since this is
- * the moment that already proves inbox ownership - the same proof Settings
- * relies on to let an account set one later. Skippable, and never shown again
- * once a password exists.
- */
 export function VerifyClient() {
-  const params = useSearchParams();
-  const router = useRouter();
-  const token = params.get("token");
-  const [phase, setPhase] = useState<Phase>("checking");
-  // React runs effects twice in development; the exchange must not.
-  const started = useRef(false);
+  const [token, setToken] = useState("");
+  const [phase, setPhase] = useState<"confirm" | "loading" | "password" | "failed">("loading");
+  const [error, setError] = useState("");
+  const [email, setEmail] = useState("");
 
-  const continueToLearn = () => {
-    router.replace("/learn");
-    router.refresh();
-  };
-
+  async function resume() {
+    try {
+      const response = await fetch("/api/auth/setup", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) { setError(result.error); setPhase("failed"); return; }
+      setEmail(result.email); setPhase("password");
+    } catch { setError("Could not reach the server. Reload to try again."); setPhase("failed"); }
+  }
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
+    const value = new URLSearchParams(window.location.hash.slice(1)).get("token");
+    if (value) { setToken(value); setPhase("confirm"); }
+    else void resume();
+  }, []);
 
-    if (!token) {
-      setPhase("failed");
-      return;
-    }
-
-    signIn("magic", { token, redirect: false })
-      .then(async (result) => {
-        if (!result?.ok) {
-          setPhase("failed");
-          return;
-        }
-        const session = await getSession();
-        if (session?.user?.hasPassword) {
-          continueToLearn();
-        } else {
-          setPhase("prompt-password");
-        }
-      })
-      .catch(() => setPhase("failed"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
-
-  if (phase === "prompt-password") {
-    return (
-      <div className="w-full max-w-[400px] text-center">
-        <Label>Email confirmed</Label>
-        <h1 className="serif mt-3 text-[28px] leading-[1.25]">Set a password</h1>
-        <p className="mt-3 text-[14.5px] leading-[1.65] text-[var(--ink-2)]">
-          Create a password so next time you can sign in directly, without waiting on an
-          email.
-        </p>
-        <div className="mt-6 text-left">
-          <PasswordForm
-            hasPassword={false}
-            onSaved={continueToLearn}
-            onStorageUnavailable={() => setTimeout(continueToLearn, 1200)}
-          />
-        </div>
-        {/* TODO: remove once Redis is provisioned and passwords can actually
-            be saved - the user asked to keep this until then. */}
-        <button
-          type="button"
-          onClick={continueToLearn}
-          className="mono mt-5 cursor-pointer text-[11.5px] text-[var(--ink-3)] underline underline-offset-4 transition-colors hover:text-[var(--ink)]"
-        >
-          Skip for now
-        </button>
-      </div>
-    );
+  async function confirm() {
+    setPhase("loading"); setError("");
+    try {
+      const response = await fetch("/api/auth/verify", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }),
+      });
+      const result = await response.json();
+      if (!response.ok) { setError(result.error); setPhase("confirm"); return; }
+      window.history.replaceState(null, "", "/verify");
+      await resume();
+    } catch { setError("Could not reach the server. Try again."); setPhase("confirm"); }
   }
 
-  if (phase === "failed") {
-    return (
-      <div className="w-full max-w-[400px] text-center">
-        <Label>Link expired</Label>
-        <h1 className="serif mt-3 text-[28px] leading-[1.25]">
-          That link is no longer valid.
-        </h1>
-        <p className="mt-3 text-[14.5px] leading-[1.65] text-[var(--ink-2)]">
-          Sign-in links last ten minutes. Send a fresh one and open it straight away.
-        </p>
-        <Link href="/signin">
-          <Button size="lg" className="mt-7 w-full">
-            Back to sign in
-          </Button>
-        </Link>
-      </div>
-    );
-  }
-
-  return (
-    <div className="w-full max-w-[400px] text-center">
-      <Label>Confirming</Label>
-      <h1 className="serif mt-3 text-[28px] leading-[1.25]">Signing you in…</h1>
-      <p className="mt-3 text-[14.5px] leading-[1.65] text-[var(--ink-2)]">
-        One moment while we confirm your email.
-      </p>
-    </div>
-  );
+  return <div className="w-full max-w-[400px]">
+    <Label>{phase === "password" ? "Email confirmed" : "Create account"}</Label>
+    <h1 className="serif mt-3 text-[30px] leading-tight">{phase === "password" ? "Create your password." : "Confirm your email."}</h1>
+    {phase === "password" ? <>
+      <p className="mt-3 break-words text-[14px] text-[var(--ink-2)]">{email}. Set your password to finish creating your account.</p>
+      <PasswordForm mode="setup" hasPassword={false} />
+    </> : <>
+      <p className="mt-3 text-[14px] leading-relaxed text-[var(--ink-2)]">Confirm this email, then choose a password. Next time, sign in with your email and password.</p>
+      {phase === "confirm" && <Button className="mt-6 w-full" onClick={confirm}>Confirm email</Button>}
+      {phase === "loading" && <p role="status" className="mt-5">Checking…</p>}
+    </>}
+    {error && <p role="alert" className="mt-4 text-[14px] text-[var(--flag)]">{error}</p>}
+    <Link href="/signup" className="mt-6 block text-[13px] text-[var(--navy)] underline">Request a new confirmation link</Link>
+    <Link href="/signin" className="mt-3 block text-[13px] text-[var(--navy)] underline">Already have a password? Sign in</Link>
+  </div>;
 }

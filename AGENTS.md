@@ -2,7 +2,7 @@
 
 Adaptive practice app for investment-banking interview technicals. Six modules (Accounting, Valuation, DCF, M&A, LBO, Restructuring) are broken into ten levels each; every level is a ten-question session that grades answers, updates a per-concept mastery model, and feeds an adaptive recommender that decides what to serve next.
 
-Content is authored as typed TypeScript and practice progress lives in `localStorage`. The only server-side concern is authentication, there is still no database.
+Content is authored as typed TypeScript and practice progress lives in `localStorage`. Authentication accounts, one-time credentials, rate limits, and billing entitlements live in Upstash Redis. Practice progress remains browser-local.
 
 ## Tech stack
 
@@ -12,7 +12,7 @@ Content is authored as typed TypeScript and practice progress lives in `localSto
 | Language | TypeScript 5 (strict), path alias `@/*` → `src/*` |
 | Styling | Tailwind CSS v4 (`@import "tailwindcss"` + `@theme inline`), CSS custom properties in `src/app/globals.css` |
 | State | Zustand 5 with `persist` middleware → `localStorage` key `alpha-progress-v2` |
-| Auth | Auth.js / `next-auth@5` (JWT sessions, no adapter), Google OAuth + email confirmation links |
+| Auth | Auth.js / `next-auth@5` (JWT sessions, no adapter), Google OAuth + verified email/password accounts |
 | Animation | `motion` (Framer Motion successor) + hand-rolled CSS keyframes in `globals.css` |
 | Fonts | `next/font/google`, Newsreader (display), IBM Plex Sans (UI), IBM Plex Mono (data) |
 | Lint | ESLint 9 flat config (`eslint-config-next`) |
@@ -41,7 +41,7 @@ Progress is in `localStorage`. To reset state during testing, either use the Res
 | --- | --- | --- |
 | `/` | `src/app/page.tsx` | Marketing home. Announcement strip, nav, centred hero, `HeroPreview` as the product shot, then four sections paced by ground: What it does (desk), How it works (full-bleed white), Modules (desk), and a navy closing CTA. It stays reachable while signed in because the app wordmark points here; `auth()` swaps every call to action to address the existing account instead of asking it to sign up again. |
 | `/signin` | `src/app/signin/page.tsx` | Split sign-in: auth panel left, inert product preview (`PreviewRail`) right. |
-| `/verify` | `src/app/verify/page.tsx` | Exchanges the emailed token for a session, then sends you to `/learn`. |
+| `/verify` | `src/app/verify/page.tsx` | Confirms a single-use email token and requires password setup before issuing a session. |
 | `/terms`, `/privacy` | `src/app/{terms,privacy}/page.tsx` | Honest stubs, they say the document is not written yet rather than inventing one. |
 | `/pricing` | `src/app/pricing/page.tsx` | Three tiers: Free, Annual ($20/mo billed at $240/yr), Monthly ($35/mo). Signed in it renders **inside `AppShell`**, so switching to it swaps the body without changing the frame; signed out it stands alone with `PricingNav`. |
 | `/learn` | `src/app/learn/page.tsx` | "Path", an "Up next" sheet, then one `ModuleRow` per module listing its ten levels stacked vertically. No marketing hero and no mastery chart: this is a logged-in home, and the mastery visualization belongs on Drill. |
@@ -55,26 +55,24 @@ Progress is in `localStorage`. To reset state during testing, either use the Res
 
 ## Authentication
 
-No database. Sessions are JWTs in a cookie; email sign-in is a signed link rather than a stored token.
+Auth.js JWT sessions are validated against durable Upstash Redis accounts on every server session read.
 
-- `src/auth.ts`: the Auth.js config. Two providers: **Google** (only registered when `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` are present, `googleEnabled` drives whether the button renders at all) and a **`magic` Credentials provider** whose "credential" is the signed token from the confirmation email.
-- `src/lib/magic-link.ts`: signs and verifies the token with `jose` (HS256, `AUTH_SECRET`, 10-minute TTL) and sends the email through Resend's HTTP API. **With no `RESEND_API_KEY` it sends nothing and returns the link instead**, which the UI shows in a clearly-labelled dev panel. There is no third state where the user is told mail was sent that never left.
-- `src/app/api/auth/magic-link/route.ts`: issues the email. The response is identical whether or not the address is known, so it cannot be used to probe for accounts.
-- `src/middleware.ts`: gates `/learn`, `/practice`, `/progress`, `/session/*` on the presence of a session cookie and redirects to `/signin?callbackUrl=…`. It deliberately only checks presence; the cookie's signature is verified by Auth.js on any server request that actually reads the session.
+- Email signup: `/signup` -> ten-minute single-use confirmation -> `/verify` -> mandatory password creation -> full session.
+- Verification grants only a ten-minute HTTP-only setup credential. No app access until password save succeeds. No skip or storage-failure bypass.
+- Returning users use `/signin` with email/password. Google stays independent and requires verified provider email.
+- Recovery: `/forgot-password` issues a thirty-minute single-use reset token. `/reset-password` saves a new password and invalidates every old session.
+- `src/lib/account-flow.ts` owns hashed tokens, atomic compare-and-set writes, account migration, and Redis rate limits. Passwords use versioned scrypt hashes; legacy hashes still verify.
+- `src/lib/account-routes.ts` handles signup/setup/reset/change routes with same-origin checks and bounded JSON bodies. The old magic-link API returns 410; no magic Credentials provider remains.
+- `src/auth.ts` accepts password credentials and sixty-second setup completion tickets. JWTs carry auth method, authenticated time, and account session version. Missing/legacy/revoked claims fail closed.
+- Protected server layouts verify actual sessions. Middleware checks cookie presence only as an early redirect, never as final authorization.
+- New passwords require 15–128 characters. Settings changes require current password; Google-only users need Google authentication within five minutes to add a password.
+- No secrets or raw tokens in logs. Development-only links are explicitly labelled and never automatically followed.
 
-**Known trade-off:** a stateless link stays valid for its full 10 minutes even after being used once. Single-use links need somewhere to record consumption, that is the point at which this needs a database.
+Required configuration: `AUTH_SECRET`, `AUTH_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. Production also requires `RESEND_API_KEY` and `AUTH_EMAIL_FROM` on a verified domain. Both email settings may be blank only in development. Optional Google variables remain `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`; callback URI is `<origin>/api/auth/callback/google`.
 
-Environment (`.env.example` is committed; `.env*` is otherwise gitignored):
+Account records retain `account:<normalized-email>` keys. Old password records migrate on login; existing email-only users complete signup. Old JWTs require sign-in again. Practice data and entitlement keys are preserved.
 
-| Variable | Required | Effect if missing |
-| --- | --- | --- |
-| `AUTH_SECRET` | yes | Sign-in returns 500 |
-| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | no | Google button is hidden |
-| `RESEND_API_KEY` / `AUTH_EMAIL_FROM` | no | No mail sent; link shown in the UI for local use |
-| `PRO_EMAILS` | no | Every account is on the free plan (accounting only) |
-| `ENABLE_REVIEW_ACCESS` | no | Development review unlock works automatically; production review unlock remains disabled |
-
-Google's authorised redirect URI is `<origin>/api/auth/callback/google`.
+Use `python3 scripts/test-auth-redis.py -- npm test` for real Redis integration tests and `scripts/test-auth-browser.py` against the disposable-store dev server for end-to-end auth checks. See README for setup. Public inbox delivery and Google OAuth still need live-service verification.
 
 ## Entitlements
 

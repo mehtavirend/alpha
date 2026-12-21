@@ -1,17 +1,16 @@
 import { normalizeEmail } from "@/lib/magic-link";
 import { defaultClient, type KvClient } from "@/lib/redis";
 
-/**
- * Password accounts, persisted in the same Redis store as Stripe
- * entitlements. A password is opt-in: every account still starts through the
- * magic link (src/lib/magic-link.ts), and can add a password afterwards from
- * Settings once that link has already proven inbox ownership.
- */
+/** Durable identity records. Older password-only records are migrated on sign-in. */
 export interface Account {
   email: string;
-  /** "saltHex:hashHex", see src/lib/password.ts. */
+  /** Versioned scrypt hash (or legacy saltHex:hashHex); empty for Google-only accounts. */
   passwordHash: string;
   updatedAt: string;
+  createdAt?: string;
+  emailVerifiedAt?: string;
+  sessionVersion?: number;
+  googleId?: string;
 }
 
 function accountKey(email: string): string {

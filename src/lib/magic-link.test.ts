@@ -85,3 +85,29 @@ test("a nominally successful Resend response without an id is rejected", async (
     /did not return a message id/,
   );
 });
+
+test("production with no delivery credentials fails closed", () => {
+  assert.throws(() => emailDeliveryConfig({ nodeEnv: "production", apiKey: "", from: "" }), /required in production/);
+});
+
+test("provider rejection never falls back to a local link", async () => {
+  await assert.rejects(sendMagicLink("candidate@example.com", "https://alpha.test/verify#token=secret", {
+    config: { mode: "resend", apiKey: "test", from: "Alpha <login@example.com>" },
+    fetcher: async () => new Response("private provider detail", { status: 403 }),
+  }), error => error instanceof Error && error.message.includes("403") && !error.message.includes("private provider detail"));
+});
+
+test("recovery emails describe password reset with the correct expiry", async () => {
+  let body = "";
+  await sendMagicLink("candidate@example.com", "https://alpha.test/reset-password#token=secret", {
+    purpose: "reset", config: { mode: "resend", apiKey: "test", from: "Alpha <login@example.com>" },
+    fetcher: async (_url, init) => {
+      body = String(init?.body);
+      return new Response(JSON.stringify({ id: "test-message" }));
+    },
+  });
+  const message = JSON.parse(body);
+  assert.match(message.subject, /Reset/);
+  assert.match(message.text, /30 minutes/);
+  assert.match(message.html, /Reset your password/);
+});

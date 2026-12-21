@@ -19,7 +19,7 @@ export function middleware(request: NextRequest) {
   if (signedIn) return NextResponse.next();
 
   const url = new URL("/signin", request.url);
-  url.searchParams.set("callbackUrl", request.nextUrl.pathname);
+  url.searchParams.set("callbackUrl", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(url);
 }
 

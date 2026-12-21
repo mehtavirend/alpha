@@ -29,7 +29,7 @@ export function PricingNav({ signedIn }: { signedIn: boolean }) {
               >
                 Log in
               </Link>
-              <Link href="/signin">
+              <Link href="/signup">
                 <Button size="sm">Get started</Button>
               </Link>
             </>

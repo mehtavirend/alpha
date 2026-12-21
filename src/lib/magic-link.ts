@@ -1,57 +1,9 @@
-import { SignJWT, jwtVerify } from "jose";
-
-/**
- * Email sign-in without a database.
- *
- * The link carries a short-lived signed token rather than a row in a tokens
- * table, which keeps the app deployable as a single Next.js server with no
- * datastore. The trade-off is that a link stays valid for its whole TTL even
- * after it has been used once, so the TTL is deliberately short. If single-use
- * links become a requirement, that is the point at which this needs a database.
- */
-const TTL_MINUTES = 10;
-const ISSUER = "alpha";
-const AUDIENCE = "alpha:magic-link";
-
-function secret(): Uint8Array {
-  const value = process.env.AUTH_SECRET;
-  if (!value) {
-    throw new Error("AUTH_SECRET is not set, cannot sign or verify sign-in links.");
-  }
-  return new TextEncoder().encode(value);
-}
-
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
+/** Email formatting and delivery. AccountFlow owns single-use credentials. */
+export function normalizeEmail(email: string): string { return email.trim().toLowerCase(); }
 export function isValidEmail(email: string): boolean {
-  // Deliberately loose: the confirmation email is the real check.
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
 }
-
-export async function createMagicToken(email: string): Promise<string> {
-  return new SignJWT({ email })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setIssuer(ISSUER)
-    .setAudience(AUDIENCE)
-    .setExpirationTime(`${TTL_MINUTES}m`)
-    .sign(secret());
-}
-
-export async function readMagicToken(token: string): Promise<string | null> {
-  try {
-    const { payload } = await jwtVerify(token, secret(), {
-      issuer: ISSUER,
-      audience: AUDIENCE,
-    });
-    const email = typeof payload.email === "string" ? payload.email : null;
-    return email && isValidEmail(email) ? email : null;
-  } catch {
-    return null;
-  }
-}
+const TTL_MINUTES = 10;
 
 export type EmailDeliveryConfig =
   | { mode: "development" }
@@ -103,20 +55,21 @@ export async function sendMagicLink(
   options: {
     config?: EmailDeliveryConfig;
     fetcher?: typeof fetch;
+    purpose?: "signup" | "reset";
   } = {},
 ): Promise<DeliveryResult> {
   const config = options.config ?? emailDeliveryConfig();
   const fetcher = options.fetcher ?? fetch;
+  const reset = options.purpose === "reset";
+  const minutes = reset ? 30 : TTL_MINUTES;
 
   if (config.mode === "development") {
-    console.warn(
-      `[auth] Email is not configured (RESEND_API_KEY / AUTH_EMAIL_FROM). Sign-in link for ${email}: ${url}`,
-    );
     return { sent: false, devUrl: url };
   }
 
   const response = await fetcher("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(10000),
     headers: {
       Authorization: `Bearer ${config.apiKey}`,
       "Content-Type": "application/json",
@@ -124,21 +77,20 @@ export async function sendMagicLink(
     body: JSON.stringify({
       from: config.from,
       to: email,
-      subject: "Your Alpha sign-in link",
+      subject: reset ? "Reset your Alpha password" : "Confirm your Alpha email",
       text: [
-        "Confirm your email to start practising.",
+        reset ? "Reset your Alpha password." : "Confirm your email, then create your password to start practising.",
         "",
         url,
         "",
-        `This link expires in ${TTL_MINUTES} minutes. If you did not request it, ignore this message.`,
+        `This link expires in ${minutes} minutes. If you did not request it, ignore this message.`,
       ].join("\n"),
-      html: emailHtml(url),
+      html: emailHtml(url, reset),
     }),
   });
 
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`Resend rejected the message (${response.status}): ${detail}`);
+    throw new Error(`Resend rejected the message (${response.status}).`);
   }
 
   const payload: unknown = await response.json();
@@ -154,7 +106,9 @@ export async function sendMagicLink(
   return { sent: true, messageId };
 }
 
-function emailHtml(url: string): string {
+function emailHtml(rawUrl: string, reset: boolean): string {
+  const url = rawUrl.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+  const title = reset ? "Reset your password" : "Confirm your email";
   return `<!doctype html>
 <html>
   <body style="margin:0;padding:32px;background:#efede8;font-family:ui-sans-serif,system-ui,sans-serif;color:#101720">
@@ -162,15 +116,15 @@ function emailHtml(url: string): string {
       <tr>
         <td style="padding:32px">
           <p style="margin:0 0 6px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:14px;color:#5f6976">Alpha</p>
-          <h1 style="margin:0 0 16px;font-size:22px;font-weight:600">Confirm your email</h1>
+          <h1 style="margin:0 0 16px;font-size:22px;font-weight:600">${title}</h1>
           <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4a5666">
-            Click below to finish signing in and pick up the path where you left it.
+            ${reset ? "Choose a new password for your Alpha account." : "Confirm your email, then create a password for your Alpha account."}
           </p>
           <a href="${url}" style="display:inline-block;background:#14315c;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:6px;font-size:15px;font-weight:500">
-            Confirm and sign in
+            ${title}
           </a>
           <p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#5f6976">
-            This link expires in ${TTL_MINUTES} minutes. If you did not request it, ignore this email.
+            This link expires in ${reset ? 30 : TTL_MINUTES} minutes. If you did not request it, ignore this email.
           </p>
         </td>
       </tr>

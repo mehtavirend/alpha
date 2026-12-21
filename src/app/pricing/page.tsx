@@ -148,14 +148,14 @@ export default async function PricingPage({
                       />
                     )
                   ) : tier.id === "free" ? (
-                    <Link href="/signin">
+                    <Link href="/signup">
                       <Button variant="outline" className="w-full">
                         {tier.cta}
                       </Button>
                     </Link>
                   ) : (
                     <Link
-                      href={`/signin?callbackUrl=${encodeURIComponent(`/pricing?tier=${tier.id}`)}`}
+                      href={`/signup?callbackUrl=${encodeURIComponent(`/pricing?tier=${tier.id}`)}`}
                     >
                       <Button
                         variant={featured ? "inverse" : "outline"}

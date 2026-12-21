@@ -110,8 +110,8 @@ export default function SettingsPage() {
           <Label>Password</Label>
           <p className="mt-2.5 max-w-[460px] text-[13px] leading-[1.6] text-[var(--ink-2)]">
             {hasPassword
-              ? "Sign in with this password instead of an email link, or change it below."
-              : "Set one to sign in directly next time, without requesting a new email link."}
+              ? "Change your password below. Saving signs out existing sessions on all devices."
+              : "Add a password alongside Google sign-in. Confirm Google sign-in again first."}
           </p>
           <div className="mt-4">
             <PasswordForm hasPassword={hasPassword} />

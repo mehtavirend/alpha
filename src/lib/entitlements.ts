@@ -6,10 +6,8 @@ import type { Plan } from "@/lib/plan";
 /**
  * Stripe subscription state, persisted in Upstash Redis.
  *
- * This is the one deliberate exception to "no database": a webhook needs
- * somewhere durable to land so that Pro status survives past the event that
- * granted it, which a stateless JWT cannot do on its own. Everything else in
- * this app still lives in localStorage or an env allowlist.
+ * Account records share this Redis store under separate keys. Practice
+ * progress remains in localStorage. Billing changes never overwrite identity.
  */
 export interface Entitlement {
   /** "pro" while the subscription is active or trialing, "free" otherwise. */
